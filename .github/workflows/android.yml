@@ -15,9 +15,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    outputs:
-      apk: ${{ steps.identity.outputs.apk }}
-      tag: ${{ steps.identity.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -93,6 +90,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+      - name: Read the release identity from the built commit
+        id: identity
+        run: node scripts/release-identity.cjs
       - uses: actions/download-artifact@v4
         with:
           name: signed-apk
@@ -101,6 +102,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          APK: ${{ needs.build.outputs.apk }}
-          TAG: ${{ needs.build.outputs.tag }}
+          APK: ${{ steps.identity.outputs.apk }}
+          TAG: ${{ steps.identity.outputs.tag }}
         run: gh release create "$TAG" "release/$APK" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
