@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 
 module.exports = async function verifyUpdaterCache(root, { tagPrefix = 'v', apkPrefix = 'Personal-Hub', packageId = 'com.uranik.offlinehub', dhikr = false } = {}) {
   const assetName = version => dhikr ? `Dhikr-${version}.apk` : 'app-release.apk';
-  const assetUrl = version => `https://github.com/UranikSejdiu/Personal-Hub/releases/download/${tagPrefix}${version}/${assetName(version)}`;
+  const assetUrl = version => `https://github.com/UranikSejdiu/dhikr/releases/download/${tagPrefix}${version}/${assetName(version)}`;
   const files = new Map();
   let download = async file => { files.set(file.uri, 100); return file; };
   let listError = false;
@@ -101,7 +101,7 @@ module.exports = async function verifyUpdaterCache(root, { tagPrefix = 'v', apkP
 
   const info = { versionName: '1.23.8', versionCode: 1023008, body: '',
     downloadUrl: assetUrl('1.23.8') };
-  for (const downloadUrl of [info.downloadUrl.replace('https:', 'http:'), info.downloadUrl.replace('github.com', 'github.com.evil.example'), info.downloadUrl.replace('Personal-Hub', 'Other-App')]) {
+  for (const downloadUrl of [info.downloadUrl.replace('https:', 'http:'), info.downloadUrl.replace('github.com', 'github.com.evil.example'), info.downloadUrl.replace('/dhikr/', '/Other-App/')]) {
     await assert.rejects(updater.downloadApk({ ...info, downloadUrl }), /Invalid update metadata/);
   }
   await assert.rejects(updater.downloadApk({ ...info, versionCode: 1 }), /Invalid update metadata/);

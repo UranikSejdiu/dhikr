@@ -35,7 +35,7 @@ interface GitHubRelease {
   prerelease: boolean;
 }
 
-const REPO = "UranikSejdiu/Personal-Hub";
+const REPO = "UranikSejdiu/dhikr";
 const APP_ID = "com.dhiker.counter";
 const TAG_PREFIX = "dhikr-v";
 const APK_PREFIX = "Dhikr";

@@ -1,5 +1,11 @@
 # Dhikr
 
+An offline Android dhikr counter with daily goals and a personal dhikr list.
+
+![Dhikr preview](screenshots/covers/thumbnail.png)
+
+[Download the Android APK](https://github.com/UranikSejdiu/dhikr/releases/latest) · [Light screenshots](screenshots/light) · [Dark screenshots](screenshots/dark)
+
 Independent Expo app, extracted from Personal Hub. This directory can be copied
 to a separate repository and installed/built without the hub. It has its own
 package-lock, fonts, components, configuration and database. No hub imports or
@@ -52,14 +58,7 @@ brand-new app that has never been distributed, `npm run signing:create` creates
 a new key and refuses to overwrite existing credentials. Local builds without
 credentials fall back to Android's debug key; CI requires release signing.
 
-Use **Actions → Android apps → Run workflow**, selecting all apps or dhikr.
-Pushes and tags do not start builds automatically. Clear the publish checkbox for build
-artifacts, or enable it with the universal profile for a new release after all
-selected builds pass. Set these repository secrets for Dhikr:
-`DHIKR_KEYSTORE_BASE64`, `DHIKR_KEYSTORE_PASSWORD`, `DHIKR_KEY_ALIAS`,
-`DHIKR_KEY_PASSWORD`. It uploads its own APK and attaches it to its own tagged
-release. Hub is now retired; Budget, Notes, and Tasks have their own builds
-and release tags. Historical Hub tags are not rebuilt.
+See [the release guide](.github/RELEASING.md) for signing and publishing.
 
 Version name comes from this app's `package.json`; increment
 `app.json` → `expo.android.versionCode` for each new Android release. Prebuild
@@ -97,9 +96,9 @@ References: [Android Auto Backup](https://developer.android.com/identity/data/au
 
 ## App updates
 
-The updater reads releases from `UranikSejdiu/Personal-Hub` on GitHub.
+The updater reads releases from `UranikSejdiu/dhikr` on GitHub.
 Build and publishing instructions are in
-[RELEASING.md](https://github.com/UranikSejdiu/Personal-Hub/blob/main/.github/RELEASING.md).
+[RELEASING.md](.github/RELEASING.md).
 
 Settings → About & updates checks only stable `dhikr-v<version>` releases with an
 attached `Dhikr-<version>.apk`. Hub `v<version>` releases are ignored. Checks
