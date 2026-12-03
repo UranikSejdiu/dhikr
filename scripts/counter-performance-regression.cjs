@@ -15,6 +15,7 @@ function counterFixture(recordCount = 3000) {
   let focused = true, day = '2026-10-10', selected = 1;
   let readCalls = 0, writes = 0, otherRecordReads = 0;
   let failNext = false, rejectNext = false, failReset = false, resetGate = null, readGate = null;
+  let keepAwake = false, settings = { keepAwake: true, sessionCue: false };
   let writeQueue = Promise.resolve();
   const timers = new Map(), listeners = new Set(), errors = [], feedback = [];
   const persisted = new Map(Array.from({length: recordCount}, (_, index) => {
@@ -33,7 +34,7 @@ function counterFixture(recordCount = 3000) {
     useMemo(fn,deps) { const index=cursor++; if(!slots[index]||!same(slots[index].deps,deps)) slots[index]={deps,value:fn()}; return slots[index].value; },
     useCallback(fn,deps) { return hooks.useMemo(()=>fn,deps); },
   };
-  const haptics = Object.fromEntries(['light','success','warning'].map(kind=>[kind,async()=>feedback.push(kind)]));
+  const haptics = Object.fromEntries(['light','medium','success','warning'].map(kind=>[kind,async()=>feedback.push(kind)]));
 
   const native = { currentState:'active', addEventListener: (_event,callback) => {
     listeners.add(callback); return {remove:()=>listeners.delete(callback)};
@@ -42,6 +43,14 @@ function counterFixture(recordCount = 3000) {
     react:hooks, 'react/jsx-runtime':{jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})},
     'react-native':{AppState:native,View:'View',Pressable:'Pressable',ScrollView:'ScrollView',ActivityIndicator:'ActivityIndicator',useWindowDimensions:()=>({fontScale:1,width:390,height:844})},
     'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:0})},
+    'expo-keep-awake':{
+      activateKeepAwakeAsync:async tag=>{assert.equal(tag,'dhikr-counter');keepAwake=true;},
+      deactivateKeepAwake:async tag=>{assert.equal(tag,'dhikr-counter');keepAwake=false;},
+    },
+    '../../src/lib/counterSettings':{
+      DEFAULT_COUNTER_SETTINGS:{keepAwake:true,sessionCue:false},SESSION_CUE_INTERVAL:33,
+      getCounterSettings:async()=>({...settings}),
+    },
     'expo-router':{useRouter:()=>({push(){}}),useFocusEffect:fn=>{focus=fn;}},
     'sonner-native':{toast:{error:x=>errors.push(x),success(){}}},
     '../../src/components/ui/Typography':{Text:'Text'},
@@ -76,7 +85,7 @@ function counterFixture(recordCount = 3000) {
         if(rejectNext) { rejectNext=false; return false; }
         const row=persisted.get(id);
         const daily=row.last_reset_date < tapDay ? 0 : row.daily_count;
-        if(row.daily_limit>0 && daily>=row.daily_limit) return false;
+        if(row.total_count>=Number.MAX_SAFE_INTEGER) return false;
         row.total_count++; row.daily_count=daily+1; row.last_reset_date=tapDay;
         return true;
       },
@@ -84,6 +93,11 @@ function counterFixture(recordCount = 3000) {
         if(failReset) { failReset=false; throw new Error('Reset failed'); }
         if(resetGate) await resetGate.promise;
         const row=persisted.get(id); row.total_count=0; row.daily_count=0; row.last_reset_date=day;
+      },
+      async resetDhikrToday(id) {
+        if(failReset) { failReset=false; throw new Error('Reset failed'); }
+        if(resetGate) await resetGate.promise;
+        const row=persisted.get(id); row.daily_count=0; row.last_reset_date=day;
       },
     },
   };
@@ -115,6 +129,12 @@ function counterFixture(recordCount = 3000) {
     },
     button:label=>nodes(n=>n.props.accessibilityLabel===label)[0]?.props,
     count:()=>nodes(n=>n.props.testID==='dhikr-total-count')[0]?.props.children,
+    byTestID:id=>nodes(n=>n.props.testID===id)[0]?.props,
+    session:()=>nodes(n=>n.props.testID==='dhikr-session')[0]?.props.accessibilityValue.text,
+    today:()=>({...nodes(n=>n.props.testID==='dhikr-today')[0]?.props.accessibilityValue}),
+    stopFireworks:()=>nodes(n=>n.type==='Fireworks')[0]?.props.onComplete(),
+    setSettings:next=>{settings={...settings,...next};},
+    get keepAwake(){return keepAwake;},
     countProps:()=>nodes(n=>n.props.testID==='dhikr-total-count')[0]?.props,
     dialog:()=>nodes(n=>n.type==='ConfirmDialog')[0]?.props,
     fireworks:()=>nodes(n=>n.type==='Fireworks').length,
@@ -141,38 +161,39 @@ async function main() {
   const f=counterFixture();
   f.render();await flush();f.render();f.resetVisits();
   for(let i=0;i<15;i++) f.button('Tap to count').onPress();
-  f.render();assert.equal(f.count(),'10');
+  f.render();assert.equal(f.count(),'15','The daily goal never blocks counting');
   await f.drain();f.render();
-  assert.equal(f.persisted.get(1).total_count,10);
-  assert.equal(f.writes,10,'Over-limit presses never enqueue database writes');
-  assert.equal(f.feedback.filter(x=>x==='light').length,9);
+  assert.equal(f.persisted.get(1).total_count,15);
+  assert.equal(f.persisted.get(1).daily_count,15);
+  assert.equal(f.writes,15,'Every tap past the goal is persisted');
+  assert.equal(f.feedback.filter(x=>x==='light').length,14);
   assert.equal(f.feedback.filter(x=>x==='success').length,1,'Goal completion uses one haptic effect');
-  assert.equal(f.feedback.filter(x=>x==='warning').length,1);
+  assert.equal(f.feedback.filter(x=>x==='warning').length,0,'Counting past the goal is not a warning');
   assert.equal(f.visits,0,'Taps must not walk the other 2,999 records');
-  assert.equal(f.timers.size,2,'One midnight refresh and one limit warning timer');
+  assert.equal(f.timers.size,1,'Only the midnight refresh timer');
 
   // Midnight while the counter remains visible must allow the new day's taps.
   f.setDay('2026-10-11');
   f.button('Tap to count').onPress();await f.drain();f.render();
-  assert.equal(f.count(),'11');assert.equal(f.persisted.get(1).daily_count,1);
+  assert.equal(f.count(),'16');assert.equal(f.persisted.get(1).daily_count,1);
   f.state('background');f.render();
   assert.equal(f.fireworks(),0);assert.equal(f.timers.size,0);
   const reads=f.reads,writes=f.writes;
   f.button('Tap to count').onPress();await f.drain();
   assert.equal(f.reads,reads);assert.equal(f.writes,writes,'Background screens cannot schedule taps');
   f.state('active');await flush();f.render();
-  assert.equal(f.reads,reads+1);assert.equal(f.count(),'11');
+  assert.equal(f.reads,reads+1);assert.equal(f.count(),'16');
 
   const reset=f.holdReset();
-  f.button('Reset').onPress();f.render();
+  f.button('Reset all').onPress();f.render();
   assert.equal(f.dialog().visible,true);
-  assert.equal(f.count(),'11','Opening reset does not change counts');
+  assert.equal(f.count(),'16','Opening reset does not change counts');
   f.dialog().onClose();f.render();
-  assert.equal(f.count(),'11','Cancelling reset preserves counts');
-  f.button('Reset').onPress();f.render();
+  assert.equal(f.count(),'16','Cancelling reset preserves counts');
+  f.button('Reset all').onPress();f.render();
   f.failReset();await f.dialog().onConfirm();f.render();
   assert.equal(f.dialog().visible,true,'A failed reset remains available to retry');
-  assert.equal(f.count(),'11');
+  assert.equal(f.count(),'16');
   assert.equal(f.errors.at(-1),'Failed to reset dhikr.');
   const resetting=f.dialog().onConfirm();
   await flush();f.render();
@@ -207,7 +228,7 @@ async function main() {
   f.button('Tap to count').onPress();await f.drain();f.render();assert.equal(f.count(),'1');
   f.button('Previous').onPress();f.render();assert.equal(f.count(),'2');
   // A confirmation always targets the named record, even if selection changes.
-  f.button('Reset').onPress();f.render();
+  f.button('Reset all').onPress();f.render();
   f.button('Next').onPress();f.render();
   await f.dialog().onConfirm();f.render();
   assert.equal(f.count(),'1');assert.equal(f.persisted.get(1).total_count,0);
@@ -235,11 +256,112 @@ async function main() {
   assert.equal(single.persisted.get(1).daily_count,0,'An open counter rolls over without a tap');
   assert.equal(single.count(),'1','The main counter keeps the lifetime total across midnight');
   assert.equal(single.button('Undo last tap'),undefined);
-  assert.equal(single.button('Tap to count').accessibilityValue.text,'Total recitations: 1');
+  assert.equal(single.button('Tap to count').accessibilityValue.text,'Total recitations: 1, 0 of 10 today, 1 this session');
   single.fail();single.button('Tap to count').onPress();await single.drain();single.render();
   assert.equal(single.count(),'1','A failed write rolls back only its own tap');
   single.blur();
-  console.log('Passed: rapid counts, O(1) tap work across 3,000 records, single goal haptic, bounded warning timers, midnight, reset isolation, rollback, background cleanup, selection, and stale-read cancellation.');
+  await goalSessionAndResetChecks();
+  console.log('Passed: rapid counts past the daily goal, O(1) tap work across 3,000 records, single goal celebration, session count and reset, 33-tap cue, reset today and reset all, keep-awake, midnight, reset isolation, rollback, background cleanup, selection, and stale-read cancellation.');
 }
+async function goalSessionAndResetChecks() {
+  const tap=(fx,times=1)=>{for(let i=0;i<times;i++) fx.button('Tap to count').onPress();};
+  const g=counterFixture(2);
+  g.render();await flush();g.render();
+  assert.equal(g.keepAwake,true,'The screen stays on by default while the counter is focused');
+  assert.deepEqual(g.today(),{min:0,max:10,now:0,text:'0 of 10 today'},'Today and the goal are visible on the counter');
+
+  // Counting past the goal: the celebration fires once, on the tap that reaches it.
+  tap(g,9);g.render();
+  assert.equal(g.fireworks(),0);
+  assert.equal(g.byTestID('dhikr-goal-progress').style.width,'90%');
+  tap(g);g.render();
+  assert.equal(g.fireworks(),1,'Reaching the goal celebrates');
+  g.stopFireworks();
+  tap(g,15);await g.drain();g.render();
+  assert.equal(g.count(),'25');
+  assert.equal(g.persisted.get(1).daily_count,25,'Taps past the goal are saved');
+  assert.deepEqual(g.today(),{min:0,max:10,now:10,text:'25 of 10 today'});
+  assert.equal(g.byTestID('dhikr-goal-progress').style.width,'100%');
+  assert.equal(g.fireworks(),0,'Counting past the goal does not celebrate again');
+  assert.equal(g.feedback.filter(x=>x==='success').length,1,'One goal haptic');
+  assert.equal(g.feedback.filter(x=>x==='warning').length,0);
+  assert.equal(g.errors.length,0);
+
+  // The session count is separate from today and the total, with its own reset.
+  assert.equal(g.session(),'25 this session');
+  const writesBeforeSession=g.writes;
+  g.button('Reset session').onPress();g.render();
+  assert.equal(g.session(),'0 this session');
+  assert.equal(g.count(),'25','A session reset keeps the total');
+  assert.equal(g.today().text,'25 of 10 today','A session reset keeps today');
+  assert.equal(g.writes,writesBeforeSession,'A session reset does not write to the database');
+  assert.equal(g.persisted.get(1).total_count,25);
+  assert.equal(g.button('Reset session').disabled,true,'An empty session has nothing to reset');
+  tap(g,3);await g.drain();g.render();
+  assert.equal(g.session(),'3 this session');
+  g.button('Next').onPress();g.render();
+  assert.equal(g.session(),'0 this session','Each dhikr has its own session count');
+  g.button('Previous').onPress();g.render();
+  assert.equal(g.session(),'3 this session');
+  g.blur();g.focus();await flush();g.render();
+  assert.equal(g.session(),'3 this session','The session survives leaving the counter');
+  // A failed write rolls back the session too, but never into a newer session.
+  g.fail();tap(g);await g.drain();g.render();
+  assert.equal(g.session(),'3 this session');
+  const paused=g.holdWrites();
+  g.fail();tap(g);g.render();assert.equal(g.session(),'4 this session');
+  g.button('Reset session').onPress();tap(g);g.render();
+  paused.resolve();await g.drain();g.render();
+  assert.equal(g.session(),'1 this session','A rollback from an earlier session cannot remove a newer tap');
+  assert.equal(g.count(),'29');
+
+  // The 33-tap cue is off by default and uses its own haptic when enabled.
+  g.button('Reset session').onPress();
+  tap(g,33);await g.drain();g.render();
+  assert.equal(g.feedback.filter(x=>x==='medium').length,0,'The 33-tap cue is off by default');
+  g.setSettings({sessionCue:true});g.blur();g.focus();await flush();g.render();
+  g.button('Reset session').onPress();
+  tap(g,66);await g.drain();g.render();
+  assert.equal(g.feedback.filter(x=>x==='medium').length,2,'One cue every 33 session taps');
+  assert.equal(g.session(),'66 this session');
+
+  // Reset today keeps the total and the session; reset all clears everything.
+  const total=g.persisted.get(1).total_count;
+  g.button('Reset today').onPress();g.render();
+  assert.equal(g.dialog().title,'Reset today’s count?');
+  assert.match(g.dialog().message,/total count stays the same/);
+  assert.equal(g.dialog().confirmLabel,'Reset today');
+  await g.dialog().onConfirm();g.render();
+  assert.equal(g.dialog().visible,false);
+  assert.equal(g.persisted.get(1).daily_count,0);
+  assert.equal(g.persisted.get(1).total_count,total,'Reset today keeps the total');
+  assert.equal(g.count(),total.toLocaleString('en'));
+  assert.equal(g.today().text,'0 of 10 today');
+  assert.equal(g.session(),'66 this session');
+  tap(g,10);await g.drain();g.render();
+  assert.equal(g.fireworks(),1,'After resetting today, reaching the goal celebrates again');
+  g.button('Reset all').onPress();g.render();
+  assert.equal(g.dialog().title,'Reset all counts?');
+  assert.match(g.dialog().message,/total count and the session count/);
+  assert.equal(g.dialog().confirmLabel,'Reset all');
+  await g.dialog().onConfirm();g.render();
+  assert.equal(g.persisted.get(1).total_count,0);
+  assert.equal(g.persisted.get(1).daily_count,0);
+  assert.equal(g.count(),'0');
+  assert.equal(g.today().text,'0 of 10 today');
+  assert.equal(g.session(),'0 this session');
+  assert.equal(g.persisted.get(2).total_count,0);
+
+  // Keep-awake follows focus, the app state and the setting.
+  g.state('background');assert.equal(g.keepAwake,false,'Backgrounding releases the screen');
+  g.state('active');await flush();assert.equal(g.keepAwake,true);
+  g.blur();assert.equal(g.keepAwake,false,'Leaving the counter releases the screen');
+  g.setSettings({keepAwake:false});g.focus();await flush();g.render();
+  assert.equal(g.keepAwake,false,'The setting can turn keep-awake off');
+  g.setSettings({keepAwake:true});g.blur();g.focus();await flush();
+  assert.equal(g.keepAwake,true);
+  g.blur();
+}
+
 module.exports = main;
 if (require.main === module) main().catch(error=>{console.error(error);process.exitCode=1;});

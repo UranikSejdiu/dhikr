@@ -12,12 +12,17 @@ import { ConfirmDialog } from "../../src/components/ConfirmDialog";
 import { UpdateCard } from "../../src/components/UpdateCard";
 import { useTheme, useThemeColors } from "../../src/lib/theme";
 import { getHapticsEnabled, setHapticsEnabled } from "../../src/hooks/useHaptics";
+import {
+  DEFAULT_COUNTER_SETTINGS, SESSION_CUE_INTERVAL, getCounterSettings, setKeepAwakeEnabled, setSessionCueEnabled,
+} from "../../src/lib/counterSettings";
 import { exportBackupToFile, readBackupFile, parseBackup, importBackup } from "../../src/lib/backup";
 
 export default function SettingsScreen() {
   const { theme, setTheme } = useTheme();
   const colors = useThemeColors();
   const [haptics, setHaptics] = useState(true);
+  const [keepAwake, setKeepAwake] = useState(DEFAULT_COUNTER_SETTINGS.keepAwake);
+  const [sessionCue, setSessionCue] = useState(DEFAULT_COUNTER_SETTINGS.sessionCue);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [pendingImport, setPendingImport] = useState<{ json: string; count: number } | null>(null);
@@ -25,8 +30,12 @@ export default function SettingsScreen() {
 
   useFocusEffect(useCallback(() => {
     let active = true;
-    void getHapticsEnabled().then(value => { if (active) setHaptics(value); })
-      .catch(() => toast.error("Failed to load data.", actionErrorOptions));
+    void Promise.all([getHapticsEnabled(), getCounterSettings()]).then(([value, counter]) => {
+      if (!active) return;
+      setHaptics(value);
+      setKeepAwake(counter.keepAwake);
+      setSessionCue(counter.sessionCue);
+    }).catch(() => toast.error("Failed to load data.", actionErrorOptions));
     return () => { active = false; };
   }, []));
 
@@ -46,6 +55,17 @@ export default function SettingsScreen() {
       busyRef.current = false;
       setBusy(false);
     }
+  };
+
+  const saveSwitch = (save: (value: boolean) => Promise<void>, apply: (value: boolean) => void) => (value: boolean) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    void save(value).then(() => apply(value))
+      .catch(() => toast.error("Failed to save.", actionErrorOptions)).finally(() => {
+        busyRef.current = false;
+        setBusy(false);
+      });
   };
 
   const pickImport = async () => {
@@ -94,16 +114,35 @@ export default function SettingsScreen() {
                 accessibilityState={{ disabled: busy }}
                 trackColor={{ false: colors.muted, true: colors.primary }}
                 thumbColor={haptics ? colors.primaryForeground : colors.outline}
-                onValueChange={value => {
-                  if (busyRef.current) return;
-                  busyRef.current = true;
-                  setBusy(true);
-                  void setHapticsEnabled(value).then(() => setHaptics(value))
-                    .catch(() => toast.error("Failed to save.", actionErrorOptions)).finally(() => {
-                      busyRef.current = false;
-                      setBusy(false);
-                    });
-                }} />
+                onValueChange={saveSwitch(setHapticsEnabled, setHaptics)} />
+            </View>
+          </View>
+          <View className="gap-1 rounded-[24px] border border-border bg-surface px-4 pt-4">
+            <Text accessibilityRole="header" className="text-base font-semibold text-foreground">Counter</Text>
+            <View className="min-h-[56px] flex-row items-center justify-between gap-3 py-2">
+              <View className="min-w-0 flex-1">
+                <Text className="text-[15px] font-medium text-foreground">Keep screen on</Text>
+                <Text className="text-xs text-muted-foreground">While the counter is open</Text>
+              </View>
+              <Switch value={keepAwake} disabled={busy} accessibilityLabel="Keep screen on"
+                accessibilityHint="Keeps the display on while the counter is open"
+                accessibilityState={{ disabled: busy }}
+                trackColor={{ false: colors.muted, true: colors.primary }}
+                thumbColor={keepAwake ? colors.primaryForeground : colors.outline}
+                onValueChange={saveSwitch(setKeepAwakeEnabled, setKeepAwake)} />
+            </View>
+            <View className="min-h-[56px] flex-row items-center justify-between gap-3 border-t border-border py-2">
+              <View className="min-w-0 flex-1">
+                <Text className="text-[15px] font-medium text-foreground">{`Vibrate every ${SESSION_CUE_INTERVAL}`}</Text>
+                <Text className="text-xs text-muted-foreground">
+                  {haptics ? `A stronger vibration after every ${SESSION_CUE_INTERVAL} taps in a session` : "Turn on vibration feedback to use this"}
+                </Text>
+              </View>
+              <Switch value={sessionCue} disabled={busy || !haptics} accessibilityLabel={`Vibrate every ${SESSION_CUE_INTERVAL} taps`}
+                accessibilityState={{ disabled: busy || !haptics }}
+                trackColor={{ false: colors.muted, true: colors.primary }}
+                thumbColor={sessionCue ? colors.primaryForeground : colors.outline}
+                onValueChange={saveSwitch(setSessionCueEnabled, setSessionCue)} />
             </View>
           </View>
           <View className="gap-3 rounded-[24px] border border-border bg-surface p-4">

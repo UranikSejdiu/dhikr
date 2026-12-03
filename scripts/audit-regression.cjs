@@ -113,16 +113,24 @@ async function main() {
   assert.deepEqual(sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map(row => row.name), ['dhikrs']);
 
   const first = await dhikr.addDhikr('Istighfar', 10);
-  await Promise.all(Array.from({ length: 50 }, () => dhikr.incrementDhikr(first.id)));
-  assert.equal((await dhikr.loadDhikrs())[0].total_count, 10);
-  assert.equal((await dhikr.loadDhikrs())[0].daily_count, 10);
+  // The daily goal (stored as daily_limit) never blocks counting.
+  const increments = await Promise.all(Array.from({ length: 50 }, () => dhikr.incrementDhikr(first.id)));
+  assert(increments.every(Boolean), 'Every increment past the daily goal is accepted');
+  assert.equal((await dhikr.loadDhikrs())[0].total_count, 50);
+  assert.equal((await dhikr.loadDhikrs())[0].daily_count, 50);
+  assert.equal((await dhikr.loadDhikrs())[0].daily_limit, 10, 'The goal is kept in the backup-compatible column');
   const rolloverBefore = rolloverWrites;
   for (let i = 0; i < 100; i++) await dhikr.loadDhikrs();
   assert.equal(rolloverWrites, rolloverBefore, 'Same-day list refreshes must not issue no-op updates');
   await db.execute("UPDATE dhikrs SET last_reset_date = '2000-01-01' WHERE id = ?", [first.id]);
   assert.equal(await dhikr.incrementDhikr(first.id), true);
-  assert.equal((await dhikr.loadDhikrs())[0].total_count, 11);
+  assert.equal((await dhikr.loadDhikrs())[0].total_count, 51);
   assert.equal((await dhikr.loadDhikrs())[0].daily_count, 1);
+  // Reset today clears only today's count; reset all clears both.
+  await dhikr.resetDhikrToday(first.id);
+  assert.equal((await dhikr.loadDhikrs())[0].total_count, 51);
+  assert.equal((await dhikr.loadDhikrs())[0].daily_count, 0);
+  assert.equal((await dhikr.loadDhikrs())[0].last_reset_date, dhikr.todayDate());
   await dhikr.updateDhikr(first.id, { total_count: 42 });
   await assert.rejects(dhikr.updateDhikr(first.id, { total_count: -1 }), RangeError);
   assert.equal((await dhikr.loadDhikrs())[0].total_count, 42);
@@ -146,6 +154,7 @@ async function main() {
   await db.execute("UPDATE dhikrs SET last_reset_date = '2000-01-01' WHERE id = ?", [second.id]);
   assert.equal(await dhikr.incrementDhikr(second.id), true, 'A new day resets a maximum daily count');
   await dhikr.resetDhikr(second.id);
+  assert.deepEqual(Object.values(await db.get('SELECT total_count, daily_count FROM dhikrs WHERE id = ?', [second.id])), [0, 0], 'Reset all clears today and the total');
 
   // A failed transaction cannot capture and discard an unrelated queued write.
   const failed = db.withTransaction(async tx => {
@@ -257,7 +266,7 @@ async function main() {
   await require('./feedback-performance-regression.cjs')(root);
   await require('./release-regression.cjs')(root);
   sqlite.close();
-  console.log('Passed: counter limits, rollover, editing, ordering, write isolation, hub transfer, malformed backups, rollback, recovery, export, empty imports, list interactions.');
+  console.log('Passed: counting past daily goals, reset today, rollover, editing, ordering, write isolation, hub transfer, malformed backups, rollback, recovery, export, empty imports, list interactions.');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -132,6 +132,15 @@ Goal completion uses one success effect. Vibration can still be disabled in
 Settings. List rows and the counter title are memoized, and the list keeps a
 smaller render window for long catalogs.
 
+The counter shows the total, today's count against the daily goal, and a
+session count. The daily goal never stops counting; reaching it celebrates
+once. The session count lives in memory for the current app run, has its own
+reset, and can give an optional vibration every 33 taps (off by default).
+"Reset today" clears only today's count; "Reset all" also clears the total.
+The screen stays on while the counter is open and the app is in front; turn
+this off in Settings. The goal is still stored in the `daily_limit` column and
+backup field, so older backups import unchanged.
+
 The regression suite checks rapid counts, 3,000-record catalogs, rollback,
 resets, midnight, background transitions, haptic calls, animation cleanup, and
 startup-only and manual update checks. These are work-count and correctness checks;

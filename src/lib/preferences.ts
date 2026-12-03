@@ -3,7 +3,7 @@ import * as SecureStore from "expo-secure-store";
 
 // These values are app preferences, not secrets. SQLite participates in Android
 // backup; SecureStore's encryption keys do not transfer to another phone.
-type PreferenceKey = "app_theme" | "haptics_enabled";
+type PreferenceKey = "app_theme" | "haptics_enabled" | "keep_awake_enabled" | "session_cue_enabled";
 
 function normalize(key: PreferenceKey, value: string | null): string | null {
   return key === "app_theme" && value === "tawheed" ? "dark" : value;

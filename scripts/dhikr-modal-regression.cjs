@@ -59,7 +59,7 @@ module.exports = async function verifyModal(root) {
     visit(tree); return found;
   };
   const button = label => nodes(node => node.type === 'Pressable' && node.props.accessibilityLabel === label)[0];
-  const limit = () => nodes(node => node.type === 'NumberInput' && node.props.accessibilityLabel === 'Daily limit (optional)')[0];
+  const limit = () => nodes(node => node.type === 'NumberInput' && node.props.accessibilityLabel === 'Daily goal (optional)')[0];
   render();
   limit().onChange(Infinity); render();
   await button('Save').onPress(); render();

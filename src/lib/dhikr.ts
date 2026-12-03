@@ -116,6 +116,8 @@ export async function deleteDhikr(id: number): Promise<void> {
   await db.execute("DELETE FROM dhikrs WHERE id = ?", [id]);
 }
 
+// The daily_limit column holds the daily goal. It never blocks counting; the
+// only refusal is the safe-integer ceiling, so exported counts stay exact.
 export async function incrementDhikr(id: number, today = todayDate()): Promise<boolean> {
   const result = await db.execute(
     `UPDATE dhikrs SET
@@ -124,13 +126,21 @@ export async function incrementDhikr(id: number, today = todayDate()): Promise<b
        last_reset_date = ?
      WHERE id = ?
        AND total_count < ?
-       AND (last_reset_date < ? OR daily_count < ?)
-       AND (daily_limit IS NULL OR daily_limit <= 0 OR CASE WHEN last_reset_date < ? THEN 0 ELSE daily_count END < daily_limit)`,
-    [today, today, id, Number.MAX_SAFE_INTEGER, today, Number.MAX_SAFE_INTEGER, today]
+       AND (last_reset_date < ? OR daily_count < ?)`,
+    [today, today, id, Number.MAX_SAFE_INTEGER, today, Number.MAX_SAFE_INTEGER]
   );
   return result.changes > 0;
 }
 
+/** Clear only today's count; the lifetime total is kept. */
+export async function resetDhikrToday(id: number): Promise<void> {
+  await db.execute(
+    "UPDATE dhikrs SET daily_count = 0, last_reset_date = ? WHERE id = ?",
+    [todayDate(), id]
+  );
+}
+
+/** Clear today's count and the lifetime total. */
 export async function resetDhikr(id: number): Promise<void> {
   await db.execute(
     "UPDATE dhikrs SET total_count = 0, daily_count = 0, last_reset_date = ? WHERE id = ?",

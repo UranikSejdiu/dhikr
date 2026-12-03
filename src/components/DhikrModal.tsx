@@ -25,7 +25,7 @@ export function DhikrModal(props: Props) {
   const themeVariables = useThemeVariables();
   const insets = useSafeAreaInsets();
   const [name, setName] = useState(dhikr?.name ?? "");
-  const [limit, setLimit] = useState(dhikr?.daily_limit ?? 0);
+  const [goal, setGoal] = useState(dhikr?.daily_limit ?? 0);
   const [totalCount, setTotalCount] = useState(dhikr?.total_count ?? 0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -38,31 +38,31 @@ export function DhikrModal(props: Props) {
       setError("Please enter a name");
       return;
     }
-    if (!Number.isSafeInteger(limit) || limit < 0) {
-      setError("Limit must be a positive number");
+    if (!Number.isSafeInteger(goal) || goal < 0) {
+      setError("Daily goal must be a whole number of 0 or more");
       return;
     }
     if (mode === "edit" && (!Number.isSafeInteger(totalCount) || totalCount < 0)) {
       setError("Total count must be a whole number of 0 or more");
       return;
     }
-    const lim = limit > 0 ? limit : null;
+    const dailyGoal = goal > 0 ? goal : null;
     setError("");
     savingRef.current = true;
     setSaving(true);
     try {
       if (mode === "add") {
-        const created = await addDhikr(name.trim(), lim);
+        const created = await addDhikr(name.trim(), dailyGoal);
         void haptics?.light();
         await onSave(created);
       } else if (mode === "edit") {
         await updateDhikr(dhikr.id, {
           name: name.trim(),
-          daily_limit: lim,
+          daily_limit: dailyGoal,
           total_count: totalCount,
         });
         void haptics?.light();
-        await onSave({ ...dhikr, name: name.trim(), daily_limit: lim, total_count: totalCount });
+        await onSave({ ...dhikr, name: name.trim(), daily_limit: dailyGoal, total_count: totalCount });
       }
     } catch {
       setError("Failed to save data.");
@@ -70,7 +70,7 @@ export function DhikrModal(props: Props) {
       savingRef.current = false;
       setSaving(false);
     }
-  }, [mode, name, limit, totalCount, dhikr, onSave, haptics]);
+  }, [mode, name, goal, totalCount, dhikr, onSave, haptics]);
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={handleClose}>
@@ -112,18 +112,18 @@ export function DhikrModal(props: Props) {
 
             <View>
               <Text className="ml-1 text-sm font-medium text-muted-foreground">
-                Daily limit (optional)
+                Daily goal (optional)
               </Text>
               <NumberInput
-                value={limit}
-                onChange={setLimit}
+                value={goal}
+                onChange={setGoal}
                 min={0}
                 max={Number.MAX_SAFE_INTEGER}
                 disabled={saving}
-                accessibilityLabel="Daily limit (optional)"
+                accessibilityLabel="Daily goal (optional)"
                 placeholder="e.g. 100"
               />
-              <Text className="mt-1.5 text-xs text-muted-foreground">Use 0 to count without a daily limit.</Text>
+              <Text className="mt-1.5 text-xs text-muted-foreground">Counting continues after you reach it. Use 0 for no goal.</Text>
             </View>
             {mode === "edit" && (
               <View>

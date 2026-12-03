@@ -46,6 +46,7 @@ module.exports = async function verifyRelease(root) {
   assert.equal(await unavailable.getSelectedDhikrId(), 4, 'Storage failure must not make the counter open the wrong record');
 
   let failed = true, imports = 0, systemSettingsOpened = 0;
+  const counterPrefs = new Map();
   const errors = [];
   const mockedBackup = {
     hasSafetyBackup: () => true,
@@ -65,12 +66,27 @@ module.exports = async function verifyRelease(root) {
 
     '../../src/lib/theme': { useTheme: () => ({ theme: 'light', setTheme() {} }), useThemeColors: () => ({}) },
     '../../src/hooks/useHaptics': { getHapticsEnabled: async () => true },
+    '../../src/lib/counterSettings': {
+      DEFAULT_COUNTER_SETTINGS: { keepAwake: true, sessionCue: false }, SESSION_CUE_INTERVAL: 33,
+      getCounterSettings: async () => ({ keepAwake: counterPrefs.get('keep') !== false, sessionCue: counterPrefs.get('cue') === true }),
+      setKeepAwakeEnabled: async value => { counterPrefs.set('keep', value); },
+      setSessionCueEnabled: async value => { counterPrefs.set('cue', value); },
+    },
     '../../src/lib/backup': mockedBackup,
   }, { now: Date.now() });
   const settle = async () => { await flush(); screen.render(); };
   const node = (type, key, value) => screen.nodes(n => (n.type === type || n.type?.name === type) && n.props[key] === value)[0];
   screen.render(); await settle();
   assert.ok(node('Button', 'label', 'Export'), 'Backup actions are available directly in Settings');
+  const keepOn = () => node('Switch', 'accessibilityLabel', 'Keep screen on').props;
+  const cue = () => node('Switch', 'accessibilityLabel', 'Vibrate every 33 taps').props;
+  assert.equal(keepOn().value, true, 'Keep screen on defaults to on');
+  assert.equal(cue().value, false, 'The 33-tap cue defaults to off');
+  cue().onValueChange(true); await settle();
+  keepOn().onValueChange(false); await settle();
+  assert.equal(cue().value, true);
+  assert.equal(keepOn().value, false);
+  assert.deepEqual([...counterPrefs.entries()], [['cue', true], ['keep', false]], 'Counter settings are saved');
   assert.equal(screen.nodes(n => n.type === 'UpdateCard').length, 1, 'Updates are available directly in Settings');
   node('Pressable', 'accessibilityLabel', 'Manage app permissions').props.onPress();
   assert.equal(systemSettingsOpened, 1, 'Permission management opens system settings directly');
