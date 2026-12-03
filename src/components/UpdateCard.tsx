@@ -4,7 +4,7 @@ import { Download, Loader2, RefreshCw } from "./AppIcons";
 import { toast } from "sonner-native";
 import { useThemeColors } from "../lib/theme";
 import { useUpdate } from "../lib/UpdateContext";
-import { openInstallSettings } from "../lib/updater";
+import { checkErrorMessage, openInstallSettings } from "../lib/updater";
 
 export function UpdateCard() {
   const colors = useThemeColors();
@@ -22,7 +22,7 @@ export function UpdateCard() {
     } else if (result.status === "no-releases") {
       toast.info("No installable release is available yet");
     } else if (result.status === "error") {
-      toast.error("Failed to check for updates");
+      toast.error(checkErrorMessage(result));
     }
   };
 
@@ -34,7 +34,7 @@ export function UpdateCard() {
 
       {result?.status === "error" ? (
         <Text accessibilityRole="alert" className="text-xs text-muted-foreground">
-          {result.cachedLatest ? "Could not check now. Showing the update found during the last successful check." : "Failed to check for updates"}
+          {checkErrorMessage(result)}
         </Text>
       ) : result?.status === "up-to-date" ? (
         <Text className="text-xs text-muted-foreground">You&apos;re up to date</Text>

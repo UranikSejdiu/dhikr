@@ -18,7 +18,7 @@ import {
 import { exportBackupToFile, readBackupFile, parseBackup, importBackup } from "../../src/lib/backup";
 
 export default function SettingsScreen() {
-  const { theme, setTheme } = useTheme();
+  const { preference, setTheme } = useTheme();
   const colors = useThemeColors();
   const [haptics, setHaptics] = useState(true);
   const [keepAwake, setKeepAwake] = useState(DEFAULT_COUNTER_SETTINGS.keepAwake);
@@ -97,13 +97,13 @@ export default function SettingsScreen() {
           <View className="gap-3 rounded-[24px] border border-border bg-surface px-4 pt-4">
             <Text accessibilityRole="header" className="text-base font-semibold text-foreground">Appearance</Text>
             <View className="flex-row gap-1 rounded-[24px] border border-border bg-background p-1" accessibilityRole="radiogroup" accessibilityLabel="Appearance">
-              {(["light", "dark"] as const).map(value => (
+              {(["system", "light", "dark"] as const).map(value => (
                 <Pressable key={value} onPress={() => setTheme(value)}
-                  className={`min-h-[48px] min-w-0 flex-1 items-center justify-center rounded-[20px] px-2 py-1 active:opacity-70 ${theme === value ? "bg-secondary-container" : ""}`}
-                  accessible accessibilityRole="radio" accessibilityState={{ checked: theme === value }}
-                  accessibilityLabel={value === "light" ? "Light" : "Dark"}>
-                  <Text className={`text-label-large ${theme === value ? "font-semibold text-on-secondary-container" : "font-medium text-muted-foreground"}`}>
-                    {value === "light" ? "Light" : "Dark"}
+                  className={`min-h-[48px] min-w-0 flex-1 items-center justify-center rounded-[20px] px-2 py-1 active:opacity-70 ${preference === value ? "bg-secondary-container" : ""}`}
+                  accessible accessibilityRole="radio" accessibilityState={{ checked: preference === value }}
+                  accessibilityLabel={value === "system" ? "System" : value === "light" ? "Light" : "Dark"}>
+                  <Text className={`text-label-large ${preference === value ? "font-semibold text-on-secondary-container" : "font-medium text-muted-foreground"}`}>
+                    {value === "system" ? "System" : value === "light" ? "Light" : "Dark"}
                   </Text>
                 </Pressable>
               ))}

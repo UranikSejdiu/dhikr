@@ -365,7 +365,7 @@ export default function DhikrListScreen() {
                     <Text className="text-sm font-semibold text-primary">Arrange</Text>
                   </Pressable>
                 )}
-                <Button label="Add Dhikr" onPress={handleAdd} disabled={isSaving || isLoading} className="px-3 py-2" />
+                <Button label="Add dhikr" onPress={handleAdd} disabled={isSaving || isLoading} className="px-3 py-2" />
               </View>
             )}
           </View>

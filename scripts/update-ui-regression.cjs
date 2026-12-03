@@ -177,10 +177,11 @@ module.exports = async function verifyUpdateUi(root) {
   assert.equal(backgroundGates.length, 1, 'Failed startup checks do not repeat on later resumes');
   backgroundProvider.dispose();
 
+  const checkErrorMessage = result => `${result.cachedLatest ? 'cached' : 'failed'}:${result.reason ?? 'unknown'}`;
   const renderCard = () => fixture(root, 'src/components/UpdateCard.tsx', 'UpdateCard', {
     'react-native': { Platform: { OS: 'android' }, View: 'View', Pressable: 'Pressable' },
     'sonner-native': { toast }, '../lib/UpdateContext': { useUpdate: () => provider.render().props.value },
-    '../lib/updater': { openInstallSettings: async () => {} },
+    '../lib/updater': { openInstallSettings: async () => {}, checkErrorMessage },
     './ui/Button': { Button: 'Button' },
   }, clock);
   let card = renderCard();
@@ -188,11 +189,11 @@ module.exports = async function verifyUpdateUi(root) {
   const button = label => card.nodes(node => node.props.accessibilityLabel === label || node.props.label === label)[0];
   assert.ok(button('Check for updates'), 'A known update must not hide Check for updates');
   assert.equal(card.nodes(node => node.props.children === latest.body).length, 0, 'Cached release notes stay hidden');
-  assert.ok(card.nodes(node => node.props.children === 'Could not check now. Showing the update found during the last successful check.').length);
+  assert.ok(card.nodes(node => typeof node.props.children === 'string' && node.props.children.startsWith('cached:')).length, 'A failed check keeps the cached update and says so');
   button('Check for updates').props.onPress();
   gates[3].resolve(cached);
   await flush();
-  assert.equal(errors.at(-1), 'Failed to check for updates');
+  assert.equal(errors.at(-1), checkErrorMessage(cached), 'The toast explains why the check failed');
 
   const download = button('Download update');
   download.props.onPress(); download.props.onPress();

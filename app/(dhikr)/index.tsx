@@ -338,12 +338,12 @@ export default function CounterScreen() {
             className="mt-5 min-h-[48px] flex-row items-center gap-2 rounded-full bg-primary px-4 py-2.5 active:opacity-70"
             accessible
             accessibilityRole="button"
-            accessibilityLabel="Add Dhikr"
+            accessibilityLabel="Add dhikr"
             android_ripple={{ color: withAlpha(colors.primaryForeground, 0.12) }}
           >
             <Sparkles size={18} color={colors.primaryForeground} />
             <Text className="text-label-large font-medium text-primary-foreground">
-              Add Dhikr
+              Add dhikr
             </Text>
           </Pressable>
         </View>
@@ -451,7 +451,7 @@ export default function CounterScreen() {
               accessibilityValue={hasGoal
                 ? { min: 0, max: dailyGoal, now: Math.min(todayCount, dailyGoal), text: todaySummary }
                 : { text: todaySummary }}
-              className="min-h-[88px] min-w-0 flex-1 justify-center gap-1.5 rounded-[24px] border border-border bg-surface px-4 py-3"
+              className="min-h-[88px] min-w-0 flex-1 justify-start gap-1.5 rounded-[24px] border border-border bg-surface px-4 py-3"
             >
               <Text className="text-label-medium text-muted-foreground">Today</Text>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}
@@ -474,7 +474,7 @@ export default function CounterScreen() {
               accessible
               accessibilityLabel="Total"
               accessibilityValue={{ text: `${formattedTotal} in total, ${formattedSession} this session` }}
-              className="min-h-[88px] min-w-0 flex-1 justify-center gap-1.5 rounded-[24px] border border-border bg-surface px-4 py-3"
+              className="min-h-[88px] min-w-0 flex-1 justify-start gap-1.5 rounded-[24px] border border-border bg-surface px-4 py-3"
             >
               <Text className="text-label-medium text-muted-foreground">Total</Text>
               <Text testID="dhikr-total-count" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}
@@ -510,24 +510,33 @@ export default function CounterScreen() {
                   Reset session
                 </Text>
               </Pressable>
-              {(["today", "all"] as const).map(scope => (
-                <Pressable
-                  key={scope}
-                  onPress={() => openReset(scope)}
-                  disabled={controlsDisabled}
-                  accessibilityState={{ disabled: controlsDisabled, busy: resetting && resetTarget?.scope === scope }}
-                  className="min-h-[48px] flex-row items-center gap-2 rounded-full px-4 py-2.5 active:bg-muted"
-                  accessible
-                  accessibilityRole="button"
-                  accessibilityLabel={scope === "today" ? "Reset today" : "Reset all"}
-                >
-                  <RotateCcw size={18} color={colors.mutedForeground} />
-                  <Text className="text-label-large font-medium text-muted-foreground">
-                    {scope === "today" ? "Reset today" : "Reset all"}
-                  </Text>
-                </Pressable>
-              ))}
+              <Pressable
+                onPress={() => openReset("today")}
+                disabled={controlsDisabled}
+                accessibilityState={{ disabled: controlsDisabled, busy: resetting && resetTarget?.scope === "today" }}
+                className="min-h-[48px] flex-row items-center gap-2 rounded-full px-4 py-2.5 active:bg-muted"
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel="Reset today"
+              >
+                <RotateCcw size={18} color={colors.mutedForeground} />
+                <Text className="text-label-large font-medium text-muted-foreground">Reset today</Text>
+              </Pressable>
             </View>
+            {/* Clearing the total is rare and can't be undone, so it sits apart and is quieter
+                than the everyday resets above. It still asks for confirmation. */}
+            <Pressable
+              onPress={() => openReset("all")}
+              disabled={controlsDisabled}
+              accessibilityState={{ disabled: controlsDisabled, busy: resetting && resetTarget?.scope === "all" }}
+              className="mt-2 min-h-[48px] justify-center rounded-full px-4 active:bg-muted"
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel="Reset all"
+              accessibilityHint="Clears today's count, the total and the session for this dhikr."
+            >
+              <Text className="text-label-medium text-muted-foreground underline">Reset all counts</Text>
+            </Pressable>
           </View>
         </View>
       </ScrollView>
