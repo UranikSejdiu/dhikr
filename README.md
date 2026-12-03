@@ -113,7 +113,8 @@ downloaded APK available for retry.
 Dhikr checks its own release tags rather than the repository-wide latest
 release. Historical Hub releases have been removed; their Git tags remain.
 
-The manual workflow derives the release tag from the APK's version and rejects
+The workflow derives the release tag from the APK's version, publishes
+automatically when a push to main introduces a new version, and rejects
 existing releases. Update `package.json`, package-lock.json, `app.json` version, and Android
 `versionCode` together before publishing a new tagged release.
 
