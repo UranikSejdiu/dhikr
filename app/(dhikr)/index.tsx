@@ -424,19 +424,22 @@ export default function CounterScreen() {
             accessible
             accessibilityRole="button"
             accessibilityLabel="Tap to count"
-            accessibilityValue={{ text: `Total recitations: ${formattedTotal}, ${todaySummary}, ${formattedSession} this session` }}
+            accessibilityValue={{ text: `${formattedSession} this session, ${todaySummary}, ${formattedTotal} in total` }}
           >
             <Text
-              testID="dhikr-total-count"
+              testID="dhikr-session-count"
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.18}
               className="w-full text-center font-medium text-foreground"
               style={{ fontSize: Math.min(132, width * 0.34), fontVariant: ["tabular-nums"], letterSpacing: -1 }}
             >
-              {formattedTotal}
+              {formattedSession}
             </Text>
-            <Text className="text-label-large font-medium text-muted-foreground">Total</Text>
+            {/* Until the first tap the card says what it does; then it names the number. */}
+            <Text className="text-label-large font-medium text-muted-foreground">
+              {sessionCount === 0 ? "Tap to count" : "This session"}
+            </Text>
           </Pressable>
 
           <View className="w-full flex-row gap-3">
@@ -466,32 +469,18 @@ export default function CounterScreen() {
                 </View>
               )}
             </View>
-            <View className="min-h-[88px] min-w-0 flex-1 flex-row items-center gap-1 rounded-[24px] border border-border bg-surface py-3 pl-4 pr-1">
-              <View
-                testID="dhikr-session"
-                accessible
-                accessibilityLabel="Session"
-                accessibilityValue={{ text: `${formattedSession} this session` }}
-                className="min-w-0 flex-1 gap-1.5"
-              >
-                <Text className="text-label-medium text-muted-foreground">Session</Text>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}
-                  className="text-title-large font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                  {formattedSession}
-                </Text>
-              </View>
-              <Pressable
-                onPress={handleResetSession}
-                disabled={controlsDisabled || sessionCount === 0}
-                accessibilityState={{ disabled: controlsDisabled || sessionCount === 0 }}
-                className="h-12 w-12 items-center justify-center rounded-full active:bg-muted"
-                accessible
-                accessibilityRole="button"
-                accessibilityLabel="Reset session"
-                accessibilityHint="Sets the session count to 0. Today’s and the total count stay the same."
-              >
-                <RotateCcw size={18} color={sessionCount === 0 ? colors.outline : colors.mutedForeground} />
-              </Pressable>
+            <View
+              testID="dhikr-total"
+              accessible
+              accessibilityLabel="Total"
+              accessibilityValue={{ text: `${formattedTotal} in total, ${formattedSession} this session` }}
+              className="min-h-[88px] min-w-0 flex-1 justify-center gap-1.5 rounded-[24px] border border-border bg-surface px-4 py-3"
+            >
+              <Text className="text-label-medium text-muted-foreground">Total</Text>
+              <Text testID="dhikr-total-count" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}
+                className="text-title-large font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+                {formattedTotal}
+              </Text>
             </View>
           </View>
 
@@ -506,6 +495,21 @@ export default function CounterScreen() {
               </View>
             )}
             <View className="flex-row flex-wrap items-center justify-center gap-1">
+              <Pressable
+                onPress={handleResetSession}
+                disabled={controlsDisabled || sessionCount === 0}
+                accessibilityState={{ disabled: controlsDisabled || sessionCount === 0 }}
+                className="min-h-[48px] flex-row items-center gap-2 rounded-full px-4 py-2.5 active:bg-muted"
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel="Reset session"
+                accessibilityHint="Sets the session count to 0. Today’s and the total count stay the same."
+              >
+                <RotateCcw size={18} color={sessionCount === 0 ? colors.outline : colors.mutedForeground} />
+                <Text className={`text-label-large font-medium ${sessionCount === 0 ? "text-outline" : "text-muted-foreground"}`}>
+                  Reset session
+                </Text>
+              </Pressable>
               {(["today", "all"] as const).map(scope => (
                 <Pressable
                   key={scope}

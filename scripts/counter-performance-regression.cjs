@@ -130,12 +130,12 @@ function counterFixture(recordCount = 3000) {
     button:label=>nodes(n=>n.props.accessibilityLabel===label)[0]?.props,
     count:()=>nodes(n=>n.props.testID==='dhikr-total-count')[0]?.props.children,
     byTestID:id=>nodes(n=>n.props.testID===id)[0]?.props,
-    session:()=>nodes(n=>n.props.testID==='dhikr-session')[0]?.props.accessibilityValue.text,
+    session:()=>`${nodes(n=>n.props.testID==='dhikr-session-count')[0]?.props.children} this session`,
     today:()=>({...nodes(n=>n.props.testID==='dhikr-today')[0]?.props.accessibilityValue}),
     stopFireworks:()=>nodes(n=>n.type==='Fireworks')[0]?.props.onComplete(),
     setSettings:next=>{settings={...settings,...next};},
     get keepAwake(){return keepAwake;},
-    countProps:()=>nodes(n=>n.props.testID==='dhikr-total-count')[0]?.props,
+    countProps:()=>nodes(n=>n.props.testID==='dhikr-session-count')[0]?.props,
     dialog:()=>nodes(n=>n.type==='ConfirmDialog')[0]?.props,
     fireworks:()=>nodes(n=>n.type==='Fireworks').length,
     state(next) {native.currentState=next;listeners.forEach(fn=>fn(next));},
@@ -256,7 +256,7 @@ async function main() {
   assert.equal(single.persisted.get(1).daily_count,0,'An open counter rolls over without a tap');
   assert.equal(single.count(),'1','The main counter keeps the lifetime total across midnight');
   assert.equal(single.button('Undo last tap'),undefined);
-  assert.equal(single.button('Tap to count').accessibilityValue.text,'Total recitations: 1, 0 of 10 today, 1 this session');
+  assert.equal(single.button('Tap to count').accessibilityValue.text,'1 this session, 0 of 10 today, 1 in total');
   single.fail();single.button('Tap to count').onPress();await single.drain();single.render();
   assert.equal(single.count(),'1','A failed write rolls back only its own tap');
   single.blur();
