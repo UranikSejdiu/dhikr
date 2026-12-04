@@ -15,7 +15,7 @@ function counterFixture(recordCount = 3000) {
   let focused = true, day = '2026-10-10', selected = 1;
   let readCalls = 0, writes = 0, otherRecordReads = 0;
   let failNext = false, rejectNext = false, failReset = false, resetGate = null, readGate = null;
-  let keepAwake = false, settings = { keepAwake: true, sessionCue: false };
+  let keepAwake = false, settings = { keepAwake: true, vibration: 'tap' };
   let writeQueue = Promise.resolve();
   const timers = new Map(), listeners = new Set(), errors = [], feedback = [];
   const persisted = new Map(Array.from({length: recordCount}, (_, index) => {
@@ -48,7 +48,7 @@ function counterFixture(recordCount = 3000) {
       deactivateKeepAwake:async tag=>{assert.equal(tag,'dhikr-counter');keepAwake=false;},
     },
     '../../src/lib/counterSettings':{
-      DEFAULT_COUNTER_SETTINGS:{keepAwake:true,sessionCue:false},SESSION_CUE_INTERVAL:33,
+      DEFAULT_COUNTER_SETTINGS:{keepAwake:true,vibration:'tap'},VIBRATION_INTERVAL:33,
       getCounterSettings:async()=>({...settings}),
     },
     'expo-router':{useRouter:()=>({push(){}}),useFocusEffect:fn=>{focus=fn;}},
@@ -97,7 +97,9 @@ function counterFixture(recordCount = 3000) {
       async resetDhikrToday(id) {
         if(failReset) { failReset=false; throw new Error('Reset failed'); }
         if(resetGate) await resetGate.promise;
-        const row=persisted.get(id); row.daily_count=0; row.last_reset_date=day;
+        const row=persisted.get(id);
+        if(row.last_reset_date===day) row.total_count=Math.max(0,row.total_count-row.daily_count);
+        row.daily_count=0; row.last_reset_date=day;
       },
     },
   };
@@ -130,12 +132,12 @@ function counterFixture(recordCount = 3000) {
     button:label=>nodes(n=>n.props.accessibilityLabel===label)[0]?.props,
     count:()=>nodes(n=>n.props.testID==='dhikr-total-count')[0]?.props.children,
     byTestID:id=>nodes(n=>n.props.testID===id)[0]?.props,
-    session:()=>`${nodes(n=>n.props.testID==='dhikr-session-count')[0]?.props.children} this session`,
+    hasText:text=>nodes(n=>n.type==='Text'&&n.props.children===text).length>0,
     today:()=>({...nodes(n=>n.props.testID==='dhikr-today')[0]?.props.accessibilityValue}),
     stopFireworks:()=>nodes(n=>n.type==='Fireworks')[0]?.props.onComplete(),
     setSettings:next=>{settings={...settings,...next};},
     get keepAwake(){return keepAwake;},
-    countProps:()=>nodes(n=>n.props.testID==='dhikr-session-count')[0]?.props,
+    countProps:()=>nodes(n=>n.props.testID==='dhikr-total-count')[0]?.props,
     dialog:()=>nodes(n=>n.type==='ConfirmDialog')[0]?.props,
     fireworks:()=>nodes(n=>n.type==='Fireworks').length,
     state(next) {native.currentState=next;listeners.forEach(fn=>fn(next));},
@@ -256,14 +258,14 @@ async function main() {
   assert.equal(single.persisted.get(1).daily_count,0,'An open counter rolls over without a tap');
   assert.equal(single.count(),'1','The main counter keeps the lifetime total across midnight');
   assert.equal(single.button('Undo last tap'),undefined);
-  assert.equal(single.button('Tap to count').accessibilityValue.text,'1 this session, 0 of 10 today, 1 in total');
+  assert.equal(single.button('Tap to count').accessibilityValue.text,'1 in total, 0 of 10 today');
   single.fail();single.button('Tap to count').onPress();await single.drain();single.render();
   assert.equal(single.count(),'1','A failed write rolls back only its own tap');
   single.blur();
-  await goalSessionAndResetChecks();
-  console.log('Passed: rapid counts past the daily goal, O(1) tap work across 3,000 records, single goal celebration, session count and reset, 33-tap cue, reset today and reset all, keep-awake, midnight, reset isolation, rollback, background cleanup, selection, and stale-read cancellation.');
+  await goalVibrationAndResetChecks();
+  console.log('Passed: rapid counts past the daily goal, O(1) tap work across 3,000 records, single goal celebration, total as the main count, vibration modes, reset today and reset all, keep-awake, midnight, reset isolation, rollback, background cleanup, selection, and stale-read cancellation.');
 }
-async function goalSessionAndResetChecks() {
+async function goalVibrationAndResetChecks() {
   const tap=(fx,times=1)=>{for(let i=0;i<times;i++) fx.button('Tap to count').onPress();};
   const g=counterFixture(2);
   g.render();await flush();g.render();
@@ -287,69 +289,65 @@ async function goalSessionAndResetChecks() {
   assert.equal(g.feedback.filter(x=>x==='warning').length,0);
   assert.equal(g.errors.length,0);
 
-  // The session count is separate from today and the total, with its own reset.
-  assert.equal(g.session(),'25 this session');
-  const writesBeforeSession=g.writes;
-  g.button('Reset session').onPress();g.render();
-  assert.equal(g.session(),'0 this session');
-  assert.equal(g.count(),'25','A session reset keeps the total');
-  assert.equal(g.today().text,'25 of 10 today','A session reset keeps today');
-  assert.equal(g.writes,writesBeforeSession,'A session reset does not write to the database');
-  assert.equal(g.persisted.get(1).total_count,25);
-  assert.equal(g.button('Reset session').disabled,true,'An empty session has nothing to reset');
-  tap(g,3);await g.drain();g.render();
-  assert.equal(g.session(),'3 this session');
-  g.button('Next').onPress();g.render();
-  assert.equal(g.session(),'0 this session','Each dhikr has its own session count');
-  g.button('Previous').onPress();g.render();
-  assert.equal(g.session(),'3 this session');
-  g.blur();g.focus();await flush();g.render();
-  assert.equal(g.session(),'3 this session','The session survives leaving the counter');
-  // A failed write rolls back the session too, but never into a newer session.
-  g.fail();tap(g);await g.drain();g.render();
-  assert.equal(g.session(),'3 this session');
-  const paused=g.holdWrites();
-  g.fail();tap(g);g.render();assert.equal(g.session(),'4 this session');
-  g.button('Reset session').onPress();tap(g);g.render();
-  paused.resolve();await g.drain();g.render();
-  assert.equal(g.session(),'1 this session','A rollback from an earlier session cannot remove a newer tap');
-  assert.equal(g.count(),'29');
+  // The total is the main count; there is no session count.
+  assert.equal(g.hasText('Total'),true,'The big number is labelled Total');
+  assert.equal(g.hasText('This session'),false);
+  assert.equal(g.button('Reset session'),undefined,'There is no session reset');
+  assert.equal(g.byTestID('dhikr-total'),undefined,'The small Total card is gone');
 
-  // The 33-tap cue is off by default and uses its own haptic when enabled.
-  g.button('Reset session').onPress();
+  // Every tap: a light tick, and a stronger buzz when today's count reaches a multiple of 33.
+  let before=g.feedback.length;
+  tap(g,8);await g.drain();g.render();
+  assert.equal(g.persisted.get(1).daily_count,33);
+  assert.deepEqual(g.feedback.slice(before),[...Array(7).fill('light'),'medium'],'Every tap mode ticks and buzzes at 33');
+  // Every 33: taps are silent, only the 33 buzz.
+  g.setSettings({vibration:'every33'});g.blur();g.focus();await flush();g.render();
+  before=g.feedback.length;
   tap(g,33);await g.drain();g.render();
-  assert.equal(g.feedback.filter(x=>x==='medium').length,0,'The 33-tap cue is off by default');
-  g.setSettings({sessionCue:true});g.blur();g.focus();await flush();g.render();
-  g.button('Reset session').onPress();
-  tap(g,66);await g.drain();g.render();
-  assert.equal(g.feedback.filter(x=>x==='medium').length,2,'One cue every 33 session taps');
-  assert.equal(g.session(),'66 this session');
+  assert.deepEqual(g.feedback.slice(before),['medium'],'Every 33 mode is silent apart from the cue at 66');
+  // Off: no vibration at all.
+  g.setSettings({vibration:'off'});g.blur();g.focus();await flush();g.render();
+  before=g.feedback.length;
+  tap(g,33);await g.drain();g.render();
+  assert.deepEqual(g.feedback.slice(before),[],'Off never vibrates');
+  assert.equal(g.count(),'99');
 
-  // Reset today keeps the total and the session; reset all clears everything.
-  const total=g.persisted.get(1).total_count;
+  // Reset today removes today's taps from today and from the total; earlier days stay.
+  g.persisted.get(1).total_count+=1000;
+  g.setSettings({vibration:'every33'});g.blur();g.focus();await flush();g.render();
+  assert.equal(g.count(),'1,099');
   g.button('Reset today').onPress();g.render();
   assert.equal(g.dialog().title,'Reset today’s count?');
-  assert.match(g.dialog().message,/total count stays the same/);
+  assert.match(g.dialog().message,/removed from today and from the total/);
   assert.equal(g.dialog().confirmLabel,'Reset today');
   await g.dialog().onConfirm();g.render();
   assert.equal(g.dialog().visible,false);
   assert.equal(g.persisted.get(1).daily_count,0);
-  assert.equal(g.persisted.get(1).total_count,total,'Reset today keeps the total');
-  assert.equal(g.count(),total.toLocaleString('en'));
+  assert.equal(g.persisted.get(1).total_count,1000,'Reset today takes today off the total');
+  assert.equal(g.count(),'1,000','The screen matches the saved total');
   assert.equal(g.today().text,'0 of 10 today');
-  assert.equal(g.session(),'66 this session');
+  before=g.feedback.length;
   tap(g,10);await g.drain();g.render();
   assert.equal(g.fireworks(),1,'After resetting today, reaching the goal celebrates again');
+  assert.deepEqual(g.feedback.slice(before),['success'],'Every 33 mode still buzzes for the goal');
+  g.stopFireworks();
+  // Off still celebrates the goal on screen, without vibrating.
+  g.setSettings({vibration:'off'});g.blur();g.focus();await flush();g.render();
+  g.button('Reset today').onPress();g.render();await g.dialog().onConfirm();g.render();
+  before=g.feedback.length;
+  tap(g,10);await g.drain();g.render();
+  assert.equal(g.fireworks(),1);
+  assert.deepEqual(g.feedback.slice(before),[],'Off does not vibrate for the goal');
   g.button('Reset all').onPress();g.render();
   assert.equal(g.dialog().title,'Reset all counts?');
-  assert.match(g.dialog().message,/total count and the session count/);
+  assert.match(g.dialog().message,/Today’s count and the total count/);
   assert.equal(g.dialog().confirmLabel,'Reset all');
   await g.dialog().onConfirm();g.render();
   assert.equal(g.persisted.get(1).total_count,0);
   assert.equal(g.persisted.get(1).daily_count,0);
   assert.equal(g.count(),'0');
+  assert.equal(g.hasText('Tap to count'),true,'An empty counter says what it does');
   assert.equal(g.today().text,'0 of 10 today');
-  assert.equal(g.session(),'0 this session');
   assert.equal(g.persisted.get(2).total_count,0);
 
   // Keep-awake follows focus, the app state and the setting.

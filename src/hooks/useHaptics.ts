@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { Platform } from "react-native";
+import { Platform, Vibration } from "react-native";
 import * as Haptics from "expo-haptics";
 import { getPreference, setPreference } from "../lib/preferences";
 
@@ -71,13 +71,15 @@ export function useHaptics() {
     }
   }, []);
 
+  // The every-33 cue. It can be the only feedback while counting, so on
+  // Android it is a real buzz rather than a system click that is easy to miss.
   const medium = useCallback(async () => {
     try {
       if (shouldVibrate("medium", 70)) {
         if (Platform.OS === "android") {
-          await Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Context_Click);
+          Vibration.vibrate(120);
         } else {
-          await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
         }
       }
     } catch {
@@ -85,13 +87,12 @@ export function useHaptics() {
     }
   }, []);
 
+  // Daily goal reached: a long double buzz that feels different from the 33 cue.
   const success = useCallback(async () => {
     try {
       if (shouldVibrate("success", 250)) {
         if (Platform.OS === "android") {
-          await Haptics.performAndroidHapticsAsync(
-            Number(Platform.Version) >= 30 ? Haptics.AndroidHaptics.Confirm : Haptics.AndroidHaptics.Virtual_Key,
-          );
+          Vibration.vibrate([0, 220, 140, 420]);
         } else {
           await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }

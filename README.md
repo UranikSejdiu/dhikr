@@ -129,15 +129,19 @@ Counter animations and warning timers stop when leaving the screen or putting
 the app in the background. Fireworks use one shared animation timeline and
 respect the system's reduced-motion preference. Haptic preference reads are
 shared; extreme tap bursts and repeated warnings have bounded vibration rates.
-Goal completion uses one success effect. Vibration can still be disabled in
-Settings. List rows and the counter title are memoized, and the list keeps a
+Goal completion uses one success effect. List rows and the counter title are memoized, and the list keeps a
 smaller render window for long catalogs.
 
-The counter shows the total, today's count against the daily goal, and a
-session count. The daily goal never stops counting; reaching it celebrates
-once. The session count lives in memory for the current app run, has its own
-reset, and can give an optional vibration every 33 taps (off by default).
-"Reset today" clears only today's count; "Reset all" also clears the total.
+The counter shows the total as its main number, with today's count against
+the daily goal below it. The daily goal never stops counting; reaching it
+celebrates once. "Reset today" removes today's taps from today and from the
+total; "Reset all" clears both.
+
+Vibration is one setting in the Counter card: Off, Every tap (a light tick on
+each tap and a stronger buzz every 33) or Every 33 (silent taps, a buzz every
+33 of today's count). Reaching the daily goal gives a long double buzz in
+every mode except Off, and Off also silences button vibrations. Installs that
+had the older vibration switches keep their choice.
 The screen stays on while the counter is open and the app is in front; turn
 this off in Settings. The goal is still stored in the `daily_limit` column and
 backup field, so older backups import unchanged.

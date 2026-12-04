@@ -14,7 +14,7 @@ import {
 } from "../../src/lib/dhikr";
 import { getSelectedDhikrId, setSelectedDhikrId } from "../../src/lib/dhikrSelection";
 import {
-  DEFAULT_COUNTER_SETTINGS, SESSION_CUE_INTERVAL, getCounterSettings, type CounterSettings,
+  DEFAULT_COUNTER_SETTINGS, VIBRATION_INTERVAL, getCounterSettings, type CounterSettings,
 } from "../../src/lib/counterSettings";
 import Fireworks from "../../src/components/Fireworks";
 import { ConfirmDialog } from "../../src/components/ConfirmDialog";
@@ -24,12 +24,6 @@ type ResetTarget = { id: number; name: string; scope: ResetScope };
 
 const KEEP_AWAKE_TAG = "dhikr-counter";
 const MAXIMUM_COUNT_MESSAGE = "Maximum count reached. Edit or reset this counter to continue.";
-
-// Session counts are kept in memory for this app run, per dhikr, so opening
-// the list and coming back keeps them. They are never written to the database
-// or backups. The epoch changes on every session reset, so a failed write
-// only rolls back a tap that was counted in the current session.
-const sessions = new Map<number, { count: number; epoch: number }>();
 
 function isAppActive() {
   return AppState.currentState == null || AppState.currentState === "active";
@@ -44,7 +38,6 @@ export default function CounterScreen() {
   // rather than copying and searching the entire catalog on every press.
   const [dhikrs, setDhikrs] = useState<Dhikr[]>([]);
   const [activeDhikr, setActiveDhikr] = useState<Dhikr | null>(null);
-  const [sessionCount, setSessionCount] = useState(0);
   const activeDhikrRef = useRef<Dhikr | null>(null);
   const recordsRef = useRef(new Map<number, Dhikr>());
   const settingsRef = useRef<CounterSettings>(DEFAULT_COUNTER_SETTINGS);
@@ -82,10 +75,6 @@ export default function CounterScreen() {
     });
   }, []);
 
-  const showSession = useCallback((id: number | null) => {
-    if (focusedRef.current && activeDhikrRef.current?.id === id) setSessionCount(id == null ? 0 : sessions.get(id)?.count ?? 0);
-  }, []);
-
   const refresh = useCallback(async () => {
     if (!focusedRef.current || !isAppActive()) return;
     const sequence = ++loadSequenceRef.current;
@@ -109,7 +98,6 @@ export default function CounterScreen() {
       const selected = (savedId != null ? recordsRef.current.get(savedId) : null) ?? rows[0] ?? null;
       activeDhikrRef.current = selected;
       setActiveDhikr(selected);
-      showSession(selected?.id ?? null);
       setDhikrs(rows);
       if ((selected?.id ?? null) !== savedId) void setSelectedDhikrId(selected?.id ?? null);
       loaded = true;
@@ -124,7 +112,7 @@ export default function CounterScreen() {
         setIsLoading(false);
       }
     }
-  }, [showSession, syncKeepAwake]);
+  }, [syncKeepAwake]);
 
   useFocusEffect(useCallback(() => {
     focusedRef.current = true;
@@ -180,15 +168,9 @@ export default function CounterScreen() {
     if (!selected) return;
     activeDhikrRef.current = selected;
     setActiveDhikr(selected);
-    showSession(id);
     clearFeedback();
     void setSelectedDhikrId(id);
-  }, [clearFeedback, showSession]);
-
-  const clearSession = useCallback((id: number) => {
-    sessions.set(id, { count: 0, epoch: (sessions.get(id)?.epoch ?? 0) + 1 });
-    showSession(id);
-  }, [showSession]);
+  }, [clearFeedback]);
 
   const handleTap = useCallback(() => {
     if (!interactiveRef.current || resettingRef.current) return;
@@ -206,21 +188,20 @@ export default function CounterScreen() {
     // The daily goal never blocks counting. Only the tap that reaches it
     // celebrates, so counting past the goal stays quiet.
     const goal = dhikr.daily_limit;
-    const reachesGoal = goal != null && goal > 0 && dhikr.daily_count + 1 === goal;
-    const session = sessions.get(dhikr.id) ?? { count: 0, epoch: 0 };
-    const sessionTotal = session.count + 1;
-    sessions.set(dhikr.id, { count: sessionTotal, epoch: session.epoch });
-    setSessionCount(sessionTotal);
+    const todayTotal = dhikr.daily_count + 1;
+    const reachesGoal = goal != null && goal > 0 && todayTotal === goal;
     updateRecord(dhikr.id, () => ({
-      ...dhikr, daily_count: dhikr.daily_count + 1, total_count: dhikr.total_count + 1,
+      ...dhikr, daily_count: todayTotal, total_count: dhikr.total_count + 1,
     }));
+    // The goal buzz wins over the 33 cue; "every33" keeps ordinary taps silent.
+    const vibration = settingsRef.current.vibration;
     if (reachesGoal) {
-      void haptics.success();
+      if (vibration !== "off") void haptics.success();
       toast.success("Daily Goal Complete!");
       setShowFireworks(true);
-    } else if (settingsRef.current.sessionCue && sessionTotal % SESSION_CUE_INTERVAL === 0) {
+    } else if (vibration !== "off" && todayTotal % VIBRATION_INTERVAL === 0) {
       void haptics.medium();
-    } else {
+    } else if (vibration === "tap") {
       void haptics.light();
     }
 
@@ -233,11 +214,6 @@ export default function CounterScreen() {
           daily_count: row.last_reset_date === day ? Math.max(0, row.daily_count - 1) : row.daily_count,
           total_count: Math.max(0, row.total_count - 1),
         }));
-        const current = sessions.get(dhikr.id);
-        if (current && current.epoch === session.epoch && current.count > 0) {
-          sessions.set(dhikr.id, { count: current.count - 1, epoch: current.epoch });
-          showSession(dhikr.id);
-        }
         if (focusedRef.current && reachesGoal) stopFireworks();
       };
       try {
@@ -257,14 +233,7 @@ export default function CounterScreen() {
         }
       }
     });
-  }, [haptics, showSession, stopFireworks, updateRecord]);
-
-  const handleResetSession = useCallback(() => {
-    const id = activeDhikrRef.current?.id;
-    if (id == null || !interactiveRef.current || resettingRef.current) return;
-    void haptics.light();
-    clearSession(id);
-  }, [clearSession, haptics]);
+  }, [haptics, stopFireworks, updateRecord]);
 
   const handleReset = useCallback(async () => {
     const target = resetTarget;
@@ -276,13 +245,15 @@ export default function CounterScreen() {
       await queueDhikrWrite(async () => {
         if (target.scope === "all") await resetDhikr(row.id);
         else await resetDhikrToday(row.id);
+        const day = todayDate();
+        // Mirrors the database: reset today also takes today's taps off the total.
         updateRecord(row.id, current => ({
           ...current,
           daily_count: 0,
-          total_count: target.scope === "all" ? 0 : current.total_count,
-          last_reset_date: todayDate(),
+          total_count: target.scope === "all" ? 0
+            : current.last_reset_date === day ? Math.max(0, current.total_count - current.daily_count) : current.total_count,
+          last_reset_date: day,
         }));
-        if (target.scope === "all") clearSession(row.id);
       });
       clearFeedback();
       setResetTarget(null);
@@ -292,7 +263,7 @@ export default function CounterScreen() {
       resettingRef.current = false;
       setResetting(false);
     }
-  }, [clearFeedback, clearSession, resetTarget, updateRecord]);
+  }, [clearFeedback, resetTarget, updateRecord]);
 
   const cycle = useCallback((dir: 1 | -1) => {
     if (dhikrs.length === 0) return;
@@ -359,7 +330,6 @@ export default function CounterScreen() {
   const goalReached = hasGoal && todayCount >= dailyGoal;
   const formattedToday = todayCount.toLocaleString("en");
   const formattedGoal = hasGoal ? dailyGoal.toLocaleString("en") : "";
-  const formattedSession = sessionCount.toLocaleString("en");
   const todaySummary = hasGoal ? `${formattedToday} of ${formattedGoal} today` : `${formattedToday} today`;
   const goalProgress = hasGoal ? Math.min(1, todayCount / dailyGoal) : 0;
   const controlsDisabled = isLoading || resetting;
@@ -424,64 +394,49 @@ export default function CounterScreen() {
             accessible
             accessibilityRole="button"
             accessibilityLabel="Tap to count"
-            accessibilityValue={{ text: `${formattedSession} this session, ${todaySummary}, ${formattedTotal} in total` }}
+            accessibilityValue={{ text: `${formattedTotal} in total, ${todaySummary}` }}
           >
             <Text
-              testID="dhikr-session-count"
+              testID="dhikr-total-count"
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.18}
               className="w-full text-center font-medium text-foreground"
               style={{ fontSize: Math.min(132, width * 0.34), fontVariant: ["tabular-nums"], letterSpacing: -1 }}
             >
-              {formattedSession}
+              {formattedTotal}
             </Text>
             {/* Until the first tap the card says what it does; then it names the number. */}
             <Text className="text-label-large font-medium text-muted-foreground">
-              {sessionCount === 0 ? "Tap to count" : "This session"}
+              {activeDhikr.total_count === 0 ? "Tap to count" : "Total"}
             </Text>
           </Pressable>
 
-          <View className="w-full flex-row gap-3">
-            <View
-              testID="dhikr-today"
-              accessible
-              accessibilityRole={hasGoal ? "progressbar" : undefined}
-              accessibilityLabel="Today"
-              accessibilityValue={hasGoal
-                ? { min: 0, max: dailyGoal, now: Math.min(todayCount, dailyGoal), text: todaySummary }
-                : { text: todaySummary }}
-              className="min-h-[88px] min-w-0 flex-1 justify-start gap-1.5 rounded-[24px] border border-border bg-surface px-4 py-3"
-            >
-              <Text className="text-label-medium text-muted-foreground">Today</Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}
-                className={`text-title-large font-semibold ${goalReached ? "text-success" : "text-foreground"}`}
-                style={{ fontVariant: ["tabular-nums"] }}>
-                {hasGoal ? `${formattedToday} / ${formattedGoal}` : formattedToday}
-              </Text>
-              {hasGoal && (
-                <View className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                  <View
-                    testID="dhikr-goal-progress"
-                    className={`h-full rounded-full ${goalReached ? "bg-success" : "bg-primary"}`}
-                    style={{ width: `${goalProgress * 100}%` }}
-                  />
-                </View>
-              )}
-            </View>
-            <View
-              testID="dhikr-total"
-              accessible
-              accessibilityLabel="Total"
-              accessibilityValue={{ text: `${formattedTotal} in total, ${formattedSession} this session` }}
-              className="min-h-[88px] min-w-0 flex-1 justify-start gap-1.5 rounded-[24px] border border-border bg-surface px-4 py-3"
-            >
-              <Text className="text-label-medium text-muted-foreground">Total</Text>
-              <Text testID="dhikr-total-count" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}
-                className="text-title-large font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                {formattedTotal}
-              </Text>
-            </View>
+          <View
+            testID="dhikr-today"
+            accessible
+            accessibilityRole={hasGoal ? "progressbar" : undefined}
+            accessibilityLabel="Today"
+            accessibilityValue={hasGoal
+              ? { min: 0, max: dailyGoal, now: Math.min(todayCount, dailyGoal), text: todaySummary }
+              : { text: todaySummary }}
+            className="min-h-[88px] w-full justify-start gap-1.5 rounded-[24px] border border-border bg-surface px-4 py-3"
+          >
+            <Text className="text-label-medium text-muted-foreground">Today</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}
+              className={`text-title-large font-semibold ${goalReached ? "text-success" : "text-foreground"}`}
+              style={{ fontVariant: ["tabular-nums"] }}>
+              {hasGoal ? `${formattedToday} / ${formattedGoal}` : formattedToday}
+            </Text>
+            {hasGoal && (
+              <View className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <View
+                  testID="dhikr-goal-progress"
+                  className={`h-full rounded-full ${goalReached ? "bg-success" : "bg-primary"}`}
+                  style={{ width: `${goalProgress * 100}%` }}
+                />
+              </View>
+            )}
           </View>
 
           <View className="w-full items-center gap-2 px-1">
@@ -496,21 +451,6 @@ export default function CounterScreen() {
             )}
             <View className="flex-row flex-wrap items-center justify-center gap-1">
               <Pressable
-                onPress={handleResetSession}
-                disabled={controlsDisabled || sessionCount === 0}
-                accessibilityState={{ disabled: controlsDisabled || sessionCount === 0 }}
-                className="min-h-[48px] flex-row items-center gap-2 rounded-full px-4 py-2.5 active:bg-muted"
-                accessible
-                accessibilityRole="button"
-                accessibilityLabel="Reset session"
-                accessibilityHint="Sets the session count to 0. Today’s and the total count stay the same."
-              >
-                <RotateCcw size={18} color={sessionCount === 0 ? colors.outline : colors.mutedForeground} />
-                <Text className={`text-label-large font-medium ${sessionCount === 0 ? "text-outline" : "text-muted-foreground"}`}>
-                  Reset session
-                </Text>
-              </Pressable>
-              <Pressable
                 onPress={() => openReset("today")}
                 disabled={controlsDisabled}
                 accessibilityState={{ disabled: controlsDisabled, busy: resetting && resetTarget?.scope === "today" }}
@@ -524,7 +464,7 @@ export default function CounterScreen() {
               </Pressable>
             </View>
             {/* Clearing the total is rare and can't be undone, so it sits apart and is quieter
-                than the everyday resets above. It still asks for confirmation. */}
+                than the everyday reset above. It still asks for confirmation. */}
             <Pressable
               onPress={() => openReset("all")}
               disabled={controlsDisabled}
@@ -533,7 +473,7 @@ export default function CounterScreen() {
               accessible
               accessibilityRole="button"
               accessibilityLabel="Reset all"
-              accessibilityHint="Clears today's count, the total and the session for this dhikr."
+              accessibilityHint="Clears today's count and the total for this dhikr."
             >
               <Text className="text-label-medium text-muted-foreground underline">Reset all counts</Text>
             </Pressable>
@@ -543,8 +483,8 @@ export default function CounterScreen() {
       <ConfirmDialog visible={resetTarget !== null}
         title={dialogTarget?.scope === "all" ? "Reset all counts?" : "Reset today’s count?"}
         message={dialogTarget?.scope === "all"
-          ? `Today’s count, the total count and the session count for "${dialogName}" go back to 0. This cannot be undone.`
-          : `Today’s count for "${dialogName}" goes back to 0. The total count stays the same. This cannot be undone.`}
+          ? `Today’s count and the total count for "${dialogName}" go back to 0. This cannot be undone.`
+          : `Today’s taps for "${dialogName}" are removed from today and from the total. This cannot be undone.`}
         error={countError} confirmLabel={dialogTarget?.scope === "all" ? "Reset all" : "Reset today"} destructive
         onClose={() => { if (!resettingRef.current) setResetTarget(null); }} onConfirm={handleReset} />
 

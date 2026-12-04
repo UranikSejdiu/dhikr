@@ -11,18 +11,29 @@ import { ChevronRight, Settings } from "../../src/components/AppIcons";
 import { ConfirmDialog } from "../../src/components/ConfirmDialog";
 import { UpdateCard } from "../../src/components/UpdateCard";
 import { useTheme, useThemeColors } from "../../src/lib/theme";
-import { getHapticsEnabled, setHapticsEnabled } from "../../src/hooks/useHaptics";
 import {
-  DEFAULT_COUNTER_SETTINGS, SESSION_CUE_INTERVAL, getCounterSettings, setKeepAwakeEnabled, setSessionCueEnabled,
+  DEFAULT_COUNTER_SETTINGS, VIBRATION_INTERVAL, getCounterSettings, setCounterVibration, setKeepAwakeEnabled,
+  type CounterVibration,
 } from "../../src/lib/counterSettings";
 import { exportBackupToFile, readBackupFile, parseBackup, importBackup } from "../../src/lib/backup";
+
+const VIBRATION_OPTIONS: { value: CounterVibration; label: string }[] = [
+  { value: "off", label: "Off" },
+  { value: "tap", label: "Every tap" },
+  { value: "every33", label: `Every ${VIBRATION_INTERVAL}` },
+];
+
+const VIBRATION_HINTS: Record<CounterVibration, string> = {
+  off: "No vibration",
+  tap: `A light tick on each tap, a stronger buzz every ${VIBRATION_INTERVAL}`,
+  every33: `Silent taps, a buzz every ${VIBRATION_INTERVAL}`,
+};
 
 export default function SettingsScreen() {
   const { preference, setTheme } = useTheme();
   const colors = useThemeColors();
-  const [haptics, setHaptics] = useState(true);
   const [keepAwake, setKeepAwake] = useState(DEFAULT_COUNTER_SETTINGS.keepAwake);
-  const [sessionCue, setSessionCue] = useState(DEFAULT_COUNTER_SETTINGS.sessionCue);
+  const [vibration, setVibration] = useState(DEFAULT_COUNTER_SETTINGS.vibration);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [pendingImport, setPendingImport] = useState<{ json: string; count: number } | null>(null);
@@ -30,11 +41,10 @@ export default function SettingsScreen() {
 
   useFocusEffect(useCallback(() => {
     let active = true;
-    void Promise.all([getHapticsEnabled(), getCounterSettings()]).then(([value, counter]) => {
+    void getCounterSettings().then(counter => {
       if (!active) return;
-      setHaptics(value);
       setKeepAwake(counter.keepAwake);
-      setSessionCue(counter.sessionCue);
+      setVibration(counter.vibration);
     }).catch(() => toast.error("Failed to load data.", actionErrorOptions));
     return () => { active = false; };
   }, []));
@@ -57,7 +67,7 @@ export default function SettingsScreen() {
     }
   };
 
-  const saveSwitch = (save: (value: boolean) => Promise<void>, apply: (value: boolean) => void) => (value: boolean) => {
+  const saveSwitch = <T,>(save: (value: T) => Promise<void>, apply: (value: T) => void) => (value: T) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -94,7 +104,7 @@ export default function SettingsScreen() {
           <View className="min-h-[48px] justify-center">
             <Text accessibilityRole="header" className="text-2xl font-semibold text-foreground">Settings</Text>
           </View>
-          <View className="gap-3 rounded-[24px] border border-border bg-surface px-4 pt-4">
+          <View className="gap-3 rounded-[24px] border border-border bg-surface p-4">
             <Text accessibilityRole="header" className="text-base font-semibold text-foreground">Appearance</Text>
             <View className="flex-row gap-1 rounded-[24px] border border-border bg-background p-1" accessibilityRole="radiogroup" accessibilityLabel="Appearance">
               {(["system", "light", "dark"] as const).map(value => (
@@ -107,14 +117,6 @@ export default function SettingsScreen() {
                   </Text>
                 </Pressable>
               ))}
-            </View>
-            <View className="min-h-[56px] flex-row items-center justify-between gap-3 border-t border-border py-2">
-              <Text className="flex-1 text-[15px] font-medium text-foreground">Vibration feedback</Text>
-              <Switch value={haptics} disabled={busy} accessibilityLabel="Vibration feedback"
-                accessibilityState={{ disabled: busy }}
-                trackColor={{ false: colors.muted, true: colors.primary }}
-                thumbColor={haptics ? colors.primaryForeground : colors.outline}
-                onValueChange={saveSwitch(setHapticsEnabled, setHaptics)} />
             </View>
           </View>
           <View className="gap-1 rounded-[24px] border border-border bg-surface px-4 pt-4">
@@ -131,18 +133,24 @@ export default function SettingsScreen() {
                 thumbColor={keepAwake ? colors.primaryForeground : colors.outline}
                 onValueChange={saveSwitch(setKeepAwakeEnabled, setKeepAwake)} />
             </View>
-            <View className="min-h-[56px] flex-row items-center justify-between gap-3 border-t border-border py-2">
-              <View className="min-w-0 flex-1">
-                <Text className="text-[15px] font-medium text-foreground">{`Vibrate every ${SESSION_CUE_INTERVAL}`}</Text>
-                <Text className="text-xs text-muted-foreground">
-                  {haptics ? `A stronger vibration after every ${SESSION_CUE_INTERVAL} taps in a session` : "Turn on vibration feedback to use this"}
-                </Text>
+            <View className="gap-2 border-t border-border pb-4 pt-3">
+              <View>
+                <Text className="text-[15px] font-medium text-foreground">Vibration</Text>
+                <Text className="text-xs text-muted-foreground">{VIBRATION_HINTS[vibration]}</Text>
               </View>
-              <Switch value={sessionCue} disabled={busy || !haptics} accessibilityLabel={`Vibrate every ${SESSION_CUE_INTERVAL} taps`}
-                accessibilityState={{ disabled: busy || !haptics }}
-                trackColor={{ false: colors.muted, true: colors.primary }}
-                thumbColor={sessionCue ? colors.primaryForeground : colors.outline}
-                onValueChange={saveSwitch(setSessionCueEnabled, setSessionCue)} />
+              <View className="flex-row gap-1 rounded-[24px] border border-border bg-background p-1" accessibilityRole="radiogroup" accessibilityLabel="Vibration">
+                {VIBRATION_OPTIONS.map(({ value, label }) => (
+                  <Pressable key={value} disabled={busy} onPress={() => { if (value !== vibration) saveSwitch(setCounterVibration, setVibration)(value); }}
+                    className={`min-h-[48px] min-w-0 flex-1 items-center justify-center rounded-[20px] px-2 py-1 active:opacity-70 ${vibration === value ? "bg-secondary-container" : ""}`}
+                    accessible accessibilityRole="radio" accessibilityState={{ checked: vibration === value, disabled: busy }}
+                    accessibilityLabel={`Vibration: ${label}`} accessibilityHint={VIBRATION_HINTS[value]}>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
+                      className={`text-label-large ${vibration === value ? "font-semibold text-on-secondary-container" : "font-medium text-muted-foreground"}`}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
           </View>
           <View className="gap-3 rounded-[24px] border border-border bg-surface p-4">

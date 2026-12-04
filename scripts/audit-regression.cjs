@@ -126,11 +126,16 @@ async function main() {
   assert.equal(await dhikr.incrementDhikr(first.id), true);
   assert.equal((await dhikr.loadDhikrs())[0].total_count, 51);
   assert.equal((await dhikr.loadDhikrs())[0].daily_count, 1);
-  // Reset today clears only today's count; reset all clears both.
+  // Reset today clears today's count and takes those taps off the total.
   await dhikr.resetDhikrToday(first.id);
-  assert.equal((await dhikr.loadDhikrs())[0].total_count, 51);
+  assert.equal((await dhikr.loadDhikrs())[0].total_count, 50, "Today's tap comes off the total");
   assert.equal((await dhikr.loadDhikrs())[0].daily_count, 0);
   assert.equal((await dhikr.loadDhikrs())[0].last_reset_date, dhikr.todayDate());
+  // A count left from an earlier day is not today's, so it stays in the total.
+  await db.execute("UPDATE dhikrs SET daily_count = 5, last_reset_date = '2000-01-01' WHERE id = ?", [first.id]);
+  await dhikr.resetDhikrToday(first.id);
+  assert.equal((await dhikr.loadDhikrs())[0].total_count, 50, 'An earlier day stays in the total');
+  assert.equal((await dhikr.loadDhikrs())[0].daily_count, 0);
   await dhikr.updateDhikr(first.id, { total_count: 42 });
   await assert.rejects(dhikr.updateDhikr(first.id, { total_count: -1 }), RangeError);
   assert.equal((await dhikr.loadDhikrs())[0].total_count, 42);

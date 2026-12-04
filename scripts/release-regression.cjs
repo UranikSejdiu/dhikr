@@ -65,12 +65,11 @@ module.exports = async function verifyRelease(root) {
     '../../src/components/ConfirmDialog': { ConfirmDialog: 'ConfirmDialog' }, '../../src/components/UpdateCard': { UpdateCard: 'UpdateCard' },
 
     '../../src/lib/theme': { useTheme: () => ({ theme: 'light', setTheme() {} }), useThemeColors: () => ({}) },
-    '../../src/hooks/useHaptics': { getHapticsEnabled: async () => true },
     '../../src/lib/counterSettings': {
-      DEFAULT_COUNTER_SETTINGS: { keepAwake: true, sessionCue: false }, SESSION_CUE_INTERVAL: 33,
-      getCounterSettings: async () => ({ keepAwake: counterPrefs.get('keep') !== false, sessionCue: counterPrefs.get('cue') === true }),
+      DEFAULT_COUNTER_SETTINGS: { keepAwake: true, vibration: 'tap' }, VIBRATION_INTERVAL: 33,
+      getCounterSettings: async () => ({ keepAwake: counterPrefs.get('keep') !== false, vibration: counterPrefs.get('vibration') ?? 'tap' }),
       setKeepAwakeEnabled: async value => { counterPrefs.set('keep', value); },
-      setSessionCueEnabled: async value => { counterPrefs.set('cue', value); },
+      setCounterVibration: async value => { counterPrefs.set('vibration', value); },
     },
     '../../src/lib/backup': mockedBackup,
   }, { now: Date.now() });
@@ -79,14 +78,21 @@ module.exports = async function verifyRelease(root) {
   screen.render(); await settle();
   assert.ok(node('Button', 'label', 'Export'), 'Backup actions are available directly in Settings');
   const keepOn = () => node('Switch', 'accessibilityLabel', 'Keep screen on').props;
-  const cue = () => node('Switch', 'accessibilityLabel', 'Vibrate every 33 taps').props;
+  const vibration = label => node('Pressable', 'accessibilityLabel', `Vibration: ${label}`).props;
+  const checked = () => ['Off', 'Every tap', 'Every 33'].filter(label => vibration(label).accessibilityState.checked);
   assert.equal(keepOn().value, true, 'Keep screen on defaults to on');
-  assert.equal(cue().value, false, 'The 33-tap cue defaults to off');
-  cue().onValueChange(true); await settle();
+  assert.equal(node('Switch', 'accessibilityLabel', 'Vibration feedback'), undefined, 'The separate vibration switch is gone');
+  assert.equal(node('Switch', 'accessibilityLabel', 'Vibrate every 33 taps'), undefined, 'The dependent 33-tap switch is gone');
+  assert.deepEqual(checked(), ['Every tap'], 'Vibration defaults to every tap');
+  vibration('Every tap').onPress(); await settle();
+  assert.equal(counterPrefs.size, 0, 'Choosing the current option saves nothing');
+  vibration('Every 33').onPress(); await settle();
   keepOn().onValueChange(false); await settle();
-  assert.equal(cue().value, true);
+  assert.deepEqual(checked(), ['Every 33']);
   assert.equal(keepOn().value, false);
-  assert.deepEqual([...counterPrefs.entries()], [['cue', true], ['keep', false]], 'Counter settings are saved');
+  vibration('Off').onPress(); await settle();
+  assert.deepEqual(checked(), ['Off']);
+  assert.deepEqual([...counterPrefs.entries()], [['vibration', 'off'], ['keep', false]], 'Counter settings are saved');
   assert.equal(screen.nodes(n => n.type === 'UpdateCard').length, 1, 'Updates are available directly in Settings');
   node('Pressable', 'accessibilityLabel', 'Manage app permissions').props.onPress();
   assert.equal(systemSettingsOpened, 1, 'Permission management opens system settings directly');

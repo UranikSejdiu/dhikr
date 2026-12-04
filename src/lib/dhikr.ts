@@ -132,11 +132,20 @@ export async function incrementDhikr(id: number, today = todayDate()): Promise<b
   return result.changes > 0;
 }
 
-/** Clear only today's count; the lifetime total is kept. */
+/**
+ * Clear today's count and take today's taps off the total too, so the total
+ * never includes taps the user removed. A count left from an earlier day is
+ * not today's, so it stays in the total.
+ */
 export async function resetDhikrToday(id: number): Promise<void> {
+  const today = todayDate();
   await db.execute(
-    "UPDATE dhikrs SET daily_count = 0, last_reset_date = ? WHERE id = ?",
-    [todayDate(), id]
+    `UPDATE dhikrs SET
+       total_count = CASE WHEN last_reset_date = ? THEN MAX(0, total_count - daily_count) ELSE total_count END,
+       daily_count = 0,
+       last_reset_date = ?
+     WHERE id = ?`,
+    [today, today, id]
   );
 }
 

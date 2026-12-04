@@ -24,14 +24,17 @@ async function main() {
   const platform = { OS: 'android', Version: 37 };
   const haptics=compile('src/hooks/useHaptics.ts',{
     react:hooks,
-    'react-native': { Platform: platform },
+    'react-native': {
+      Platform: platform,
+      Vibration: { vibrate: pattern => pulses.push(`vibrate:${[].concat(pattern).join(',')}`) },
+    },
     'expo-haptics':{
       AndroidHaptics: {
         Segment_Tick: 'segment', Clock_Tick: 'clock', Context_Click: 'context', Confirm: 'confirm', Reject: 'reject',
         Virtual_Key: 'virtual-key', Long_Press: 'long-press',
       },
       performAndroidHapticsAsync: async kind => pulses.push(kind),
-      ImpactFeedbackStyle:{Light:'light',Medium:'medium'},
+      ImpactFeedbackStyle:{Light:'light',Medium:'medium',Heavy:'heavy'},
       NotificationFeedbackType:{Success:'success',Warning:'warning'},
       impactAsync:async kind=>pulses.push(kind),
       notificationAsync:async kind=>pulses.push(kind),
@@ -55,11 +58,14 @@ async function main() {
   await feedback.medium();
   await feedback.success();
   await feedback.warning();
-  assert.deepEqual(pulses.slice(-4), ['clock', 'context', 'virtual-key', 'long-press']);
+  // The 33 cue is a single buzz and the goal a long double buzz, so they feel different.
+  assert.deepEqual(pulses.slice(-4), ['clock', 'vibrate:120', 'vibrate:0,220,140,420', 'long-press']);
   platform.OS = 'ios';
   now += 500;
   await feedback.light();
-  assert.equal(pulses.at(-1), 'light');
+  await feedback.medium();
+  await feedback.success();
+  assert.deepEqual(pulses.slice(-3), ['light', 'heavy', 'success']);
   const beforeDisabling = pulses.length;
   await haptics.setHapticsEnabled(false);
   await feedback.light();await feedback.success();await feedback.warning();
