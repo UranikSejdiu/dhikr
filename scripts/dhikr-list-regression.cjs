@@ -76,6 +76,7 @@ function fixture(root) {
     '../../src/components/ConfirmDialog': { ConfirmDialog: 'ConfirmDialog' },
 
     '../../src/lib/theme': { useThemeColors: () => ({}) },
+    '../../src/lib/navigationBarSpace': { useNavigationBarSpace: () => 0 },
     '../../src/lib/utils': { cn: (...values) => values.filter(Boolean).join(' ') },
     '../../src/hooks/useHaptics': { useHaptics: () => ({ light: async () => {}, warning: async () => {} }) },
     '../../src/lib/dhikrSelection': { setSelectedDhikrId: async () => {}, clearSelectedDhikrIdIfMissing: async () => {} },

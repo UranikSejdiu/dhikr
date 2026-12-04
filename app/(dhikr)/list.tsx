@@ -15,6 +15,7 @@ import { loadDhikrs, deleteDhikr, reorderDhikrs, flushDhikrWrites, todayDate, ty
 import { setSelectedDhikrId, clearSelectedDhikrIdIfMissing } from "../../src/lib/dhikrSelection";
 import { ConfirmDialog } from "../../src/components/ConfirmDialog";
 import { DhikrModal } from "../../src/components/DhikrModal";
+import { useNavigationBarSpace } from "../../src/lib/navigationBarSpace";
 import { useThemeColors } from "../../src/lib/theme";
 
 type ModalState =
@@ -22,7 +23,6 @@ type ModalState =
   | { visible: true; mode: "add" }
   | { visible: true; mode: "edit"; dhikr: Dhikr };
 
-const LIST_CONTENT_STYLE = { paddingBottom: 16 };
 const dhikrKey = (item: Dhikr) => String(item.id);
 
 function applyOrder(items: Dhikr[], order: number[]): Dhikr[] {
@@ -120,6 +120,8 @@ const DhikrListRow = memo(function DhikrListRow({ item, today, index, count, arr
 
 export default function DhikrListScreen() {
   const haptics = useHaptics();
+  const navigationSpace = useNavigationBarSpace();
+  const listContentStyle = useMemo(() => ({ paddingBottom: navigationSpace }), [navigationSpace]);
   const colors = useThemeColors();
   const router = useRouter();
   const [today, setToday] = useState(todayDate);
@@ -369,7 +371,7 @@ export default function DhikrListScreen() {
               </View>
             )}
           </View>
-          {arranging ? <Animated.ScrollView ref={scrollRef} contentContainerStyle={LIST_CONTENT_STYLE} showsVerticalScrollIndicator={false}>
+          {arranging ? <Animated.ScrollView ref={scrollRef} contentContainerStyle={listContentStyle} showsVerticalScrollIndicator={false}>
             <Sortable.Grid
               data={displayedDhikrs}
               keyExtractor={dhikrKey}
@@ -397,7 +399,7 @@ export default function DhikrListScreen() {
             maxToRenderPerBatch={8}
             windowSize={7}
             className="flex-1"
-            contentContainerStyle={LIST_CONTENT_STYLE}
+            contentContainerStyle={listContentStyle}
             showsVerticalScrollIndicator={false}
             ListEmptyComponent={isLoading ? (
               <View className="items-center py-12"><ActivityIndicator color={colors.primary} accessibilityLabel="Loading…" /></View>

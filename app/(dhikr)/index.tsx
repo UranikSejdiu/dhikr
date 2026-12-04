@@ -7,6 +7,7 @@ import { Check, ChevronLeft, ChevronRight, Sparkles, Star, RotateCcw } from "../
 import { useFocusEffect, useRouter } from "expo-router";
 import { toast } from "sonner-native";
 import { useHaptics } from "../../src/hooks/useHaptics";
+import { useNavigationBarSpace } from "../../src/lib/navigationBarSpace";
 import { useThemeColors } from "../../src/lib/theme";
 import { withAlpha } from "../../src/lib/utils";
 import {
@@ -34,6 +35,7 @@ export default function CounterScreen() {
   const haptics = useHaptics();
   const colors = useThemeColors();
   const { width } = useWindowDimensions();
+  const navigationSpace = useNavigationBarSpace();
   // The ordered catalog changes only on reload. Taps update a single record,
   // rather than copying and searching the entire catalog on every press.
   const [dhikrs, setDhikrs] = useState<Dhikr[]>([]);
@@ -348,7 +350,7 @@ export default function CounterScreen() {
       )}
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: 12 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: navigationSpace }}
         showsVerticalScrollIndicator={false}
       >
         <View className="w-full max-w-md grow items-center gap-4 self-center px-5 pt-4">

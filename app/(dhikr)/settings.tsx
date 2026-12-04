@@ -10,6 +10,7 @@ import { Button } from "../../src/components/ui/Button";
 import { ChevronRight, Settings } from "../../src/components/AppIcons";
 import { ConfirmDialog } from "../../src/components/ConfirmDialog";
 import { UpdateCard } from "../../src/components/UpdateCard";
+import { useNavigationBarSpace } from "../../src/lib/navigationBarSpace";
 import { useTheme, useThemeColors } from "../../src/lib/theme";
 import {
   DEFAULT_COUNTER_SETTINGS, VIBRATION_INTERVAL, getCounterSettings, setCounterVibration, setKeepAwakeEnabled,
@@ -32,6 +33,7 @@ const VIBRATION_HINTS: Record<CounterVibration, string> = {
 export default function SettingsScreen() {
   const { preference, setTheme } = useTheme();
   const colors = useThemeColors();
+  const navigationSpace = useNavigationBarSpace();
   const [keepAwake, setKeepAwake] = useState(DEFAULT_COUNTER_SETTINGS.keepAwake);
   const [vibration, setVibration] = useState(DEFAULT_COUNTER_SETTINGS.vibration);
   const [busy, setBusy] = useState(false);
@@ -99,8 +101,8 @@ export default function SettingsScreen() {
 
   return (
     <>
-      <ScrollView className="flex-1 bg-background">
-        <View className="w-full max-w-md self-center gap-4 px-5 pb-4 pt-4">
+      <ScrollView className="flex-1 bg-background" contentContainerStyle={{ paddingBottom: navigationSpace }}>
+        <View className="w-full max-w-md self-center gap-4 px-5 pt-4">
           <View className="min-h-[48px] justify-center">
             <Text accessibilityRole="header" className="text-2xl font-semibold text-foreground">Settings</Text>
           </View>

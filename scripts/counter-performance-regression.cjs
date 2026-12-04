@@ -61,6 +61,7 @@ function counterFixture(recordCount = 3000) {
 
     '../../src/hooks/useHaptics':{useHaptics:()=>haptics},
     '../../src/lib/theme':{useThemeColors:()=>({})},
+    '../../src/lib/navigationBarSpace':{useNavigationBarSpace:()=>0},
     '../../src/lib/utils':{withAlpha:x=>x},
     '../../src/lib/dhikrSelection':{getSelectedDhikrId:async()=>selected,setSelectedDhikrId:async id=>{selected=id;}},
     '../../src/lib/dhikr':{

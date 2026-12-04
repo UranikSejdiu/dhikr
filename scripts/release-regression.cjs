@@ -65,6 +65,7 @@ module.exports = async function verifyRelease(root) {
     '../../src/components/ConfirmDialog': { ConfirmDialog: 'ConfirmDialog' }, '../../src/components/UpdateCard': { UpdateCard: 'UpdateCard' },
 
     '../../src/lib/theme': { useTheme: () => ({ theme: 'light', setTheme() {} }), useThemeColors: () => ({}) },
+    '../../src/lib/navigationBarSpace': { useNavigationBarSpace: () => 0 },
     '../../src/lib/counterSettings': {
       DEFAULT_COUNTER_SETTINGS: { keepAwake: true, vibration: 'tap' }, VIBRATION_INTERVAL: 33,
       getCounterSettings: async () => ({ keepAwake: counterPrefs.get('keep') !== false, vibration: counterPrefs.get('vibration') ?? 'tap' }),
