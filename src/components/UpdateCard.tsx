@@ -19,6 +19,8 @@ export function UpdateCard() {
     const result = await refresh();
     if (result.status === "up-to-date") {
       toast.success("You're up to date");
+    } else if (result.status === "update") {
+      toast.success(`New version ${result.latest.versionName} is available.`, { id: "update-available" });
     } else if (result.status === "no-releases") {
       toast.info("No installable release is available yet");
     } else if (result.status === "error") {
@@ -30,7 +32,10 @@ export function UpdateCard() {
 
   return (
     <View className="gap-3 rounded-[24px] border border-border bg-surface p-4">
-      <Text accessibilityRole="header" className="text-base font-semibold text-foreground">About &amp; updates</Text>
+      <View className="flex-row flex-wrap items-center justify-between gap-x-3">
+        <Text accessibilityRole="header" className="text-base font-semibold text-foreground">Updates</Text>
+        <Text accessibilityLabel={`Current version ${currentVersion}`} className="text-label-medium text-muted-foreground">v{currentVersion}</Text>
+      </View>
 
       {result?.status === "error" ? (
         <Text accessibilityRole="alert" className="text-xs text-muted-foreground">
@@ -47,24 +52,9 @@ export function UpdateCard() {
         </Text>
       ) : null}
 
-      <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <View className="max-w-full flex-row flex-wrap items-center gap-2">
-          <Text className="text-xs text-muted-foreground">Current version</Text>
-          <View className="rounded-full bg-muted/60 px-2 py-0.5">
-            <Text className="text-[11px] font-semibold text-foreground">v{currentVersion}</Text>
-          </View>
-        </View>
-        {hasUpdate && latest ? (
-          <View className="max-w-full rounded-full bg-primary/15 px-2 py-0.5">
-            <Text className="text-[11px] font-semibold text-primary">
-              Update available v{latest.versionName}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-
       {hasUpdate && latest ? (
-        <View className="gap-3">
+        <View className="gap-2">
+          <Text className="text-body-medium text-foreground">Update available v{latest.versionName}</Text>
           {transfer?.status === "failed" && (
             <Text accessibilityRole="alert" className="text-xs text-destructive">{transfer.message}</Text>
           )}
@@ -86,7 +76,7 @@ export function UpdateCard() {
             <Pressable
               onPress={() => void downloadUpdate()}
               disabled={checking || transferring}
-              className="flex-row items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5"
+              className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-full bg-primary px-4 py-2"
               accessibilityRole="button"
               accessibilityLabel="Download update"
             >
@@ -99,7 +89,7 @@ export function UpdateCard() {
             <Pressable
               onPress={() => void installUpdate()}
               disabled={checking || transferring}
-              className="flex-row items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5"
+              className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-full bg-primary px-4 py-2"
               accessibilityRole="button"
               accessibilityLabel="Install update"
             >
@@ -117,7 +107,7 @@ export function UpdateCard() {
                 onPress={() => {
                   void openInstallSettings();
                 }}
-                className="flex-row items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5"
+                className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-full border border-outline px-4 py-2"
                 accessibilityRole="button"
                 accessibilityLabel="Open install settings"
               >
@@ -130,7 +120,7 @@ export function UpdateCard() {
             <Pressable
               onPress={() => void downloadUpdate()}
               disabled={checking || transferring}
-              className="flex-row items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5"
+              className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-full border border-outline px-4 py-2"
               accessibilityRole="button"
               accessibilityLabel="Download again"
             >
@@ -144,7 +134,7 @@ export function UpdateCard() {
         <Pressable
           onPress={() => void handleCheck()}
           disabled={checking || transferring}
-          className="flex-row items-center justify-center gap-2 rounded-lg border border-border bg-primary/10 p-3 disabled:opacity-50"
+          className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-full border border-outline px-4 py-2 disabled:opacity-50"
           accessibilityRole="button"
           accessibilityLabel="Check for updates"
         >

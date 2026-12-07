@@ -123,7 +123,7 @@ export function DhikrModal(props: Props) {
                 accessibilityLabel="Daily goal (optional)"
                 placeholder="e.g. 100"
               />
-              <Text className="mt-1.5 text-xs text-muted-foreground">Counting continues after you reach it. Use 0 for no goal.</Text>
+              <Text className="mt-1.5 text-xs text-muted-foreground">Leave empty for no goal. Counting continues after you reach it.</Text>
             </View>
             {mode === "edit" && (
               <View>
