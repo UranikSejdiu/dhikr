@@ -178,7 +178,7 @@ export default function SettingsScreen() {
             <Text className="min-w-0 flex-1 text-[15px] font-medium text-foreground">Manage app permissions</Text>
             <ChevronRight size={18} color={colors.mutedForeground} />
           </Pressable>
-          {/* Same Updates and About cards as MoneyPlan, My Notes and Tasks. */}
+          {/* Same Updates and About cards as Monthly, My Notes and Tasks. */}
           {Platform.OS === "android" && <UpdateCard />}
           <View className="gap-3 rounded-[24px] border border-border bg-surface p-4">
             <Text accessibilityRole="header" className="text-base font-semibold text-foreground">About</Text>
