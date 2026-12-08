@@ -113,8 +113,7 @@ async function checkBackupRules() {
     const blocks = [legacy['full-backup-content'],
       modern['data-extraction-rules']['cloud-backup'][0],
       modern['data-extraction-rules']['device-transfer'][0]];
-    const safety = require(path.join(root, 'package.json')).name === 'dhikr'
-      ? 'dhikr-safety-backup.json' : 'personal-hub-safety-backup.json';
+    const safety = 'dhikr-safety-backup.json';
     function covered(entries, domain, name) {
       return (entries || []).some(({ $: rule }) => rule.domain === domain &&
         (rule.path === '.' || name === rule.path ||

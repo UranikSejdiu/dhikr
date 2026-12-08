@@ -6,24 +6,22 @@ An offline Android dhikr counter with daily goals and a personal dhikr list.
 
 [Download the Android APK](https://github.com/UranikSejdiu/dhikr/releases/latest) · [Light screenshots](screenshots/light) · [Dark screenshots](screenshots/dark)
 
-Independent Expo app, extracted from Personal Hub. This directory can be copied
-to a separate repository and installed/built without the hub. It has its own
-package-lock, fonts, components, configuration and database. No hub imports or
-workspace dependencies are required.
+Independent Expo app with its own pnpm lockfile, fonts, components,
+configuration and database. No workspace dependencies are required.
 
 Android identity: `com.dhiker.counter`. Deep link scheme: `dhikercounter`.
-Local database: `dhikr_data`. Personal Hub can stay installed alongside Dhikr.
+Local database: `dhikr_data`.
 
 ## Develop and verify
 
 Use Node 24, then run these commands in this directory:
 
 ```sh
-npm ci
-npm start
-npm run validate
+pnpm install --frozen-lockfile
+pnpm start
+pnpm run validate
 npx expo config --type public
-npm run bundle:check
+pnpm run bundle:check
 ```
 
 ## Logo and palette
@@ -31,9 +29,9 @@ npm run bundle:check
 Dhikr uses an emerald prayer-bead mark with pearl, mint, and gold details.
 Vector artwork is defined in `scripts/export-branding.cjs`. SVG exports and
 launcher, adaptive, themed, splash, and store PNGs live in `assets/branding/`.
-Run `npm run branding:export` to regenerate them.
+Run `pnpm run branding:export` to regenerate them.
 Light and dark colors are defined in `src/constants/theme.ts` and checked by
-`npm run check:theme`. The in-app header uses the same mark as the launcher.
+`pnpm run check:theme`. The in-app header uses the same mark as the launcher.
 
 ## Build an APK
 
@@ -41,7 +39,7 @@ Install the Android SDK and JDK 17 or 21, configure `ANDROID_HOME` and `JAVA_HOM
 then run:
 
 ```sh
-npm run build:apk
+pnpm run build:apk
 ```
 
 The script generates the native project with `--no-clean`, runs `assembleRelease`,
@@ -54,7 +52,7 @@ ignored by Git and kept outside generated native folders. Back them up securely;
 future updates must use the same key. Never commit or publish them.
 
 On a fresh checkout, restore those credentials before building updates. For a
-brand-new app that has never been distributed, `npm run signing:create` creates
+brand-new app that has never been distributed, `pnpm run signing:create` creates
 a new key and refuses to overwrite existing credentials. Local builds without
 credentials fall back to Android's debug key; CI requires release signing.
 
@@ -115,7 +113,7 @@ release. Historical Hub releases have been removed; their Git tags remain.
 
 The workflow derives the release tag from the APK's version, publishes
 automatically when a push to main introduces a new version, and rejects
-existing releases. Update `package.json`, package-lock.json, `app.json` version, and Android
+existing releases. Update `package.json`, `app.json` version, and Android
 `versionCode` together before publishing a new tagged release.
 
 ## Performance and battery use
@@ -151,26 +149,14 @@ resets, midnight, background transitions, haptic calls, animation cleanup, and
 startup-only and manual update checks. These are work-count and correctness checks;
 frame time and battery savings must be measured on a release build on a phone.
 
-## Move existing counts
+## Backup and restore
 
-1. Use a JSON backup exported from Personal Hub before the backup separation
-   (backup versions 1–5), or export one from the older hub app before updating.
-2. Install Dhikr and open Settings → Backup & restore → Import.
-3. Choose the hub backup and confirm the Dhikr record count.
-
-Dhikr reads only the `dhikrs` table from supported hub backups (versions 1–5).
-Import replaces Dhikr's existing counts in one transaction and first saves a
-private recovery copy. Malformed
-or unsupported backups are rejected before writes. Exported Dhikr backups can
+Settings → Backup & restore → Export saves a `dhikr.backup` version 1 JSON file
+with Dhikr's names, counts, goals, and ordering. Import replaces Dhikr's
+existing counts in one transaction and first saves a private recovery copy.
+Malformed backups, unsupported versions, and other apps' backups (including
+retired Personal Hub backups) are rejected before writes. Exported backups can
 be imported into Dhikr on another device.
-
-Later Hub backups (versions 6–7) contain only Budget, Notes, and Tasks data. The retired hub
-also ignores Dhikr data when importing older mixed backups. Dhikr exports and
-recovery copies contain only its own names, counts, goals, and ordering.
-
-The hub leaves archived counts in its old private database untouched. It no
-longer exposes Dhikr screens or includes the Dhikr counter code.
-This new package cannot directly access another Android app's private storage.
 
 Icons use Flaticon Uicons: https://www.flaticon.com/uicons.
 

@@ -44,9 +44,7 @@ export function parseBackup(json: string): Dhikr[] {
     throw new Error("Invalid backup format.");
   }
   const { format, version } = value.meta;
-  const compatible = (format === FORMAT && version === 1) ||
-    (format === "personal-hub.backup" && typeof version === "number" && Number.isInteger(version) && version >= 1 && version <= 5);
-  if (!compatible || !Array.isArray(value.tables.dhikrs)) throw new Error("Unsupported backup format or version.");
+  if (format !== FORMAT || version !== 1 || !Array.isArray(value.tables.dhikrs)) throw new Error("Unsupported backup format or version.");
   const ids = new Set<number>();
   return value.tables.dhikrs.map((row: unknown): Dhikr => {
     if (!isObject(row) || !isCount(row.id) || row.id === 0 || ids.has(row.id) ||

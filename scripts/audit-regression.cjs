@@ -193,14 +193,14 @@ async function main() {
   assert.deepEqual([...files.keys()], ['content://backups/earlier.json']);
   assert.deepEqual(await db.query('SELECT * FROM dhikrs ORDER BY id'), before);
   documentWriteError = null;
-  const transfer = { meta: { format: 'personal-hub.backup', version: 5 }, tables: {
+  const transfer = { meta: { format: 'dhikr.backup', version: 1 }, tables: {
     dhikrs: [{ ...before[0], id: 77, name: 'Imported', total_count: 321 }],
-    notes: [{ id: 1, title: 'Must not import' }], budgets: [{ month: '2026-10' }],
   } };
   const json = JSON.stringify(transfer);
   assert.equal(backup.parseBackup(json).length, 1);
   for (const invalid of [
-    { ...transfer, meta: { format: 'personal-hub.backup', version: 6 } },
+    { ...transfer, meta: { format: 'personal-hub.backup', version: 5 } }, // Retired Personal Hub backups.
+    { ...transfer, meta: { format: 'dhikr.backup', version: 2 } },
     { ...transfer, tables: { dhikrs: [{ ...transfer.tables.dhikrs[0], total_count: -1 }] } },
     { ...transfer, tables: { dhikrs: [{ ...transfer.tables.dhikrs[0], last_reset_date: '2026-02-30' }] } },
     { ...transfer, tables: { dhikrs: [transfer.tables.dhikrs[0], transfer.tables.dhikrs[0]] } },
@@ -271,7 +271,7 @@ async function main() {
   await require('./feedback-performance-regression.cjs')(root);
   await require('./release-regression.cjs')(root);
   sqlite.close();
-  console.log('Passed: counting past daily goals, reset today, rollover, editing, ordering, write isolation, hub transfer, malformed backups, rollback, recovery, export, empty imports, list interactions.');
+  console.log('Passed: counting past daily goals, reset today, rollover, editing, ordering, write isolation, own-format import, Hub backup rejection, malformed backups, rollback, recovery, export, empty imports, list interactions.');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,6 +1,6 @@
 {
   "name": "dhikr",
-  "version": "1.0.31",
+  "version": "1.0.32",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
@@ -13,12 +13,11 @@
     "audit:backup": "node scripts/backup-restore-check.cjs",
     "check:theme": "node scripts/theme-contrast.cjs",
     "check:dependency-audit": "node scripts/audit-dependencies.cjs",
-    "validate": "npm run check:dependency-audit && npm run typecheck && npm run lint -- --max-warnings=0 && npm run audit:regression && npm run audit:backup && npm run check:theme",
+    "validate": "pnpm run check:dependency-audit && pnpm run typecheck && pnpm run lint --max-warnings=0 && pnpm run audit:regression && pnpm run audit:backup && pnpm run check:theme",
     "bundle:check": "expo export --platform android --platform ios --output-dir dist",
     "build:apk": "node scripts/build-apk.cjs",
     "signing:create": "node scripts/create-signing-key.cjs",
     "prebuild": "expo prebuild --no-clean --platform android --no-install",
-    "postinstall": "patch-package --error-on-fail",
     "branding:export": "node scripts/export-branding.cjs"
   },
   "dependencies": {
@@ -63,7 +62,6 @@
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "expo-build-properties": "~58.0.12",
-    "patch-package": "^8.0.1",
     "sharp": "^0.35.5",
     "typescript": "~6.0.3"
   },
@@ -76,8 +74,5 @@
       }
     }
   },
-  "overrides": {
-    "glob": "14.0.7",
-    "minimatch": "11.0.10"
-  }
+  "packageManager": "pnpm@12.26.0"
 }
