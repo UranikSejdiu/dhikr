@@ -1,9 +1,9 @@
 import { Text } from "../../src/components/ui/Typography";
-import { useState, useCallback, useMemo, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { ActivityIndicator, AppState, View, Pressable, ScrollView, useWindowDimensions } from "react-native";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { DhikrCounterTitle } from "../../src/components/DhikrCounterTitle";
-import { Check, ChevronLeft, ChevronRight, Sparkles, Star, RotateCcw } from "../../src/components/AppIcons";
+import { Check, ChevronLeft, ChevronRight, Sparkles, Star, RotateCcw, Trash2 } from "../../src/components/AppIcons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { toast } from "sonner-native";
 import { useHaptics } from "../../src/hooks/useHaptics";
@@ -13,7 +13,7 @@ import { withAlpha } from "../../src/lib/utils";
 import {
   loadDhikrs, incrementDhikr, resetDhikr, resetDhikrToday, queueDhikrWrite, flushDhikrWrites, todayDate, type Dhikr,
 } from "../../src/lib/dhikr";
-import { getSelectedDhikrId, setSelectedDhikrId } from "../../src/lib/dhikrSelection";
+import { getSelectedDhikrId, setSelectedDhikrId, subscribeSelectedDhikrId } from "../../src/lib/dhikrSelection";
 import {
   DEFAULT_COUNTER_SETTINGS, VIBRATION_INTERVAL, getCounterSettings, type CounterSettings,
 } from "../../src/lib/counterSettings";
@@ -163,6 +163,16 @@ export default function CounterScreen() {
       if (focusedRef.current) setActiveDhikr(updated);
     }
   }, []);
+
+  // A choice made in the list shows here straight away, even before this tab is focused,
+  // so switching tabs never slides in the previous dhikr. The reload on focus still follows.
+  useEffect(() => subscribeSelectedDhikrId(id => {
+    const selected = id != null ? recordsRef.current.get(id) : undefined;
+    if (!selected || activeDhikrRef.current?.id === id) return;
+    activeDhikrRef.current = selected;
+    setActiveDhikr(selected);
+    clearFeedback();
+  }), [clearFeedback]);
 
   const selectDhikr = useCallback((id: number) => {
     if (!interactiveRef.current || resettingRef.current) return;
@@ -334,7 +344,8 @@ export default function CounterScreen() {
   const formattedGoal = hasGoal ? dailyGoal.toLocaleString("en") : "";
   const todaySummary = hasGoal ? `${formattedToday} of ${formattedGoal} today` : `${formattedToday} today`;
   const goalProgress = hasGoal ? Math.min(1, todayCount / dailyGoal) : 0;
-  const controlsDisabled = isLoading || resetting;
+  // Actions ignore input during a reload (interactiveRef); dimming is kept for the first load and resets.
+  const controlsDisabled = resetting || (isLoading && dhikrs.length === 0);
   const dialogName = dialogTarget?.name ?? "";
   const openReset = (scope: ResetScope) => {
     if (!interactiveRef.current || resettingRef.current) return;
@@ -358,13 +369,13 @@ export default function CounterScreen() {
             {canCycle && <Pressable
               onPress={handlePrev}
               disabled={controlsDisabled}
-              className="h-12 w-12 items-center justify-center rounded-full active:bg-muted"
+              className="h-12 w-12 items-center justify-center rounded-full border border-border bg-surface active:opacity-70 disabled:opacity-50"
               accessible
               accessibilityRole="button"
               accessibilityLabel="Previous"
               accessibilityState={{ disabled: controlsDisabled }}
             >
-              <ChevronLeft size={20} color={colors.mutedForeground} />
+              <ChevronLeft size={20} color={colors.foreground} />
             </Pressable>}
             <Pressable onPress={handleOpenList} disabled={resetting}
               className="min-h-[48px] min-w-0 flex-1 items-center justify-center gap-0.5 py-1 active:opacity-70"
@@ -376,13 +387,13 @@ export default function CounterScreen() {
             {canCycle && <Pressable
               onPress={handleNext}
               disabled={controlsDisabled}
-              className="h-12 w-12 items-center justify-center rounded-full active:bg-muted"
+              className="h-12 w-12 items-center justify-center rounded-full border border-border bg-surface active:opacity-70 disabled:opacity-50"
               accessible
               accessibilityRole="button"
               accessibilityLabel="Next"
               accessibilityState={{ disabled: controlsDisabled }}
             >
-              <ChevronRight size={20} color={colors.mutedForeground} />
+              <ChevronRight size={20} color={colors.foreground} />
             </Pressable>}
           </View>
 
@@ -451,43 +462,44 @@ export default function CounterScreen() {
                 </Text>
               </View>
             )}
-            <View className="flex-row flex-wrap items-center justify-center gap-1">
+            {/* Both resets only affect this dhikr and ask for confirmation first. */}
+            <View className="w-full flex-row flex-wrap gap-2">
               <Pressable
                 onPress={() => openReset("today")}
                 disabled={controlsDisabled}
                 accessibilityState={{ disabled: controlsDisabled, busy: resetting && resetTarget?.scope === "today" }}
-                className="min-h-[48px] flex-row items-center gap-2 rounded-full px-4 py-2.5 active:bg-muted"
+                className="min-h-[48px] min-w-[136px] flex-1 flex-row items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 active:opacity-70 disabled:opacity-50"
                 accessible
                 accessibilityRole="button"
                 accessibilityLabel="Reset today"
+                accessibilityHint="Takes today's taps off today and the total."
               >
                 <RotateCcw size={18} color={colors.mutedForeground} />
                 <Text className="text-label-large font-medium text-muted-foreground">Reset today</Text>
               </Pressable>
+              <Pressable
+                onPress={() => openReset("all")}
+                disabled={controlsDisabled}
+                accessibilityState={{ disabled: controlsDisabled, busy: resetting && resetTarget?.scope === "all" }}
+                className="min-h-[48px] min-w-[136px] flex-1 flex-row items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 active:opacity-70 disabled:opacity-50"
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel="Reset total"
+                accessibilityHint="Sets today and the total for this dhikr to 0."
+              >
+                <Trash2 size={18} color={colors.mutedForeground} />
+                <Text className="text-label-large font-medium text-muted-foreground">Reset total</Text>
+              </Pressable>
             </View>
-            {/* Clearing the total is rare and can't be undone, so it sits apart and is quieter
-                than the everyday reset above. It still asks for confirmation. */}
-            <Pressable
-              onPress={() => openReset("all")}
-              disabled={controlsDisabled}
-              accessibilityState={{ disabled: controlsDisabled, busy: resetting && resetTarget?.scope === "all" }}
-              className="mt-2 min-h-[48px] justify-center rounded-full px-4 active:bg-muted"
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel="Reset all"
-              accessibilityHint="Clears today's count and the total for this dhikr."
-            >
-              <Text className="text-label-medium text-muted-foreground underline">Reset all counts</Text>
-            </Pressable>
           </View>
         </View>
       </ScrollView>
       <ConfirmDialog visible={resetTarget !== null}
-        title={dialogTarget?.scope === "all" ? "Reset all counts?" : "Reset today’s count?"}
+        title={dialogTarget?.scope === "all" ? "Reset total?" : "Reset today’s count?"}
         message={dialogTarget?.scope === "all"
           ? `Today’s count and the total count for "${dialogName}" go back to 0. This cannot be undone.`
           : `Today’s taps for "${dialogName}" are removed from today and from the total. This cannot be undone.`}
-        error={countError} confirmLabel={dialogTarget?.scope === "all" ? "Reset all" : "Reset today"} destructive
+        error={countError} confirmLabel={dialogTarget?.scope === "all" ? "Reset total" : "Reset today"} destructive
         onClose={() => { if (!resettingRef.current) setResetTarget(null); }} onConfirm={handleReset} />
 
     </View>

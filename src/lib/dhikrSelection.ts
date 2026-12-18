@@ -4,6 +4,13 @@ const SELECTED_ID_KEY = "dhikr_selected_id";
 let selectedId: number | null | undefined;
 let reading: Promise<number | null> | null = null;
 let writes: Promise<void> = Promise.resolve();
+const listeners = new Set<(id: number | null) => void>();
+
+/** Tells mounted screens about a new choice at once, before storage or navigation catch up. */
+export function subscribeSelectedDhikrId(listener: (id: number | null) => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
 export async function getSelectedDhikrId(): Promise<number | null> {
   if (selectedId !== undefined) return selectedId;
@@ -27,7 +34,9 @@ export async function getSelectedDhikrId(): Promise<number | null> {
 export async function setSelectedDhikrId(id: number | null): Promise<void> {
   if (id !== null && (!Number.isSafeInteger(id) || id <= 0)) throw new RangeError("Invalid Dhikr selection.");
   // Keep navigation correct even when portable storage is unavailable.
+  const changed = selectedId !== id;
   selectedId = id;
+  if (changed) for (const listener of listeners) listener(id);
   writes = writes.then(async () => {
     try {
       if (id === null) await AsyncStorage.removeItem(SELECTED_ID_KEY);

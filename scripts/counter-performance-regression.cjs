@@ -33,6 +33,7 @@ function counterFixture(recordCount = 3000) {
     useRef(initial) { const index=cursor++; if(!(index in slots)) slots[index]={current:initial}; return slots[index]; },
     useMemo(fn,deps) { const index=cursor++; if(!slots[index]||!same(slots[index].deps,deps)) slots[index]={deps,value:fn()}; return slots[index].value; },
     useCallback(fn,deps) { return hooks.useMemo(()=>fn,deps); },
+    useEffect(fn,deps) { const index=cursor++; if(!slots[index]||!same(slots[index].deps,deps)) { slots[index]?.cleanup?.(); slots[index]={deps,cleanup:fn()}; } },
   };
   const haptics = Object.fromEntries(['light','medium','success','warning'].map(kind=>[kind,async()=>feedback.push(kind)]));
 
@@ -63,7 +64,7 @@ function counterFixture(recordCount = 3000) {
     '../../src/lib/theme':{useThemeColors:()=>({})},
     '../../src/lib/navigationBarSpace':{useNavigationBarSpace:()=>0},
     '../../src/lib/utils':{withAlpha:x=>x},
-    '../../src/lib/dhikrSelection':{getSelectedDhikrId:async()=>selected,setSelectedDhikrId:async id=>{selected=id;}},
+    '../../src/lib/dhikrSelection':{getSelectedDhikrId:async()=>selected,setSelectedDhikrId:async id=>{selected=id;},subscribeSelectedDhikrId:()=>()=>{}},
     '../../src/lib/dhikr':{
       todayDate:()=>day,
       async loadDhikrs() {
@@ -188,12 +189,12 @@ async function main() {
   assert.equal(f.reads,reads+1);assert.equal(f.count(),'16');
 
   const reset=f.holdReset();
-  f.button('Reset all').onPress();f.render();
+  f.button('Reset total').onPress();f.render();
   assert.equal(f.dialog().visible,true);
   assert.equal(f.count(),'16','Opening reset does not change counts');
   f.dialog().onClose();f.render();
   assert.equal(f.count(),'16','Cancelling reset preserves counts');
-  f.button('Reset all').onPress();f.render();
+  f.button('Reset total').onPress();f.render();
   f.failReset();await f.dialog().onConfirm();f.render();
   assert.equal(f.dialog().visible,true,'A failed reset remains available to retry');
   assert.equal(f.count(),'16');
@@ -231,7 +232,7 @@ async function main() {
   f.button('Tap to count').onPress();await f.drain();f.render();assert.equal(f.count(),'1');
   f.button('Previous').onPress();f.render();assert.equal(f.count(),'2');
   // A confirmation always targets the named record, even if selection changes.
-  f.button('Reset all').onPress();f.render();
+  f.button('Reset total').onPress();f.render();
   f.button('Next').onPress();f.render();
   await f.dialog().onConfirm();f.render();
   assert.equal(f.count(),'1');assert.equal(f.persisted.get(1).total_count,0);
@@ -339,10 +340,10 @@ async function goalVibrationAndResetChecks() {
   tap(g,10);await g.drain();g.render();
   assert.equal(g.fireworks(),1);
   assert.deepEqual(g.feedback.slice(before),[],'Off does not vibrate for the goal');
-  g.button('Reset all').onPress();g.render();
-  assert.equal(g.dialog().title,'Reset all counts?');
+  g.button('Reset total').onPress();g.render();
+  assert.equal(g.dialog().title,'Reset total?');
   assert.match(g.dialog().message,/Today’s count and the total count/);
-  assert.equal(g.dialog().confirmLabel,'Reset all');
+  assert.equal(g.dialog().confirmLabel,'Reset total');
   await g.dialog().onConfirm();g.render();
   assert.equal(g.persisted.get(1).total_count,0);
   assert.equal(g.persisted.get(1).daily_count,0);

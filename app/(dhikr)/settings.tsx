@@ -69,15 +69,23 @@ export default function SettingsScreen() {
     }
   };
 
-  const saveSwitch = <T,>(save: (value: T) => Promise<void>, apply: (value: T) => void) => (value: T) => {
+  // A setting shows its new value at once and saves quietly; the rest of the screen stays as it is.
+  // Saves of one setting run in order, so quick taps store the last choice, and only the
+  // latest change may undo itself if its save fails.
+  const saveSequence = useRef(new Map<string, number>());
+  const saveQueue = useRef(new Map<string, Promise<void>>());
+  const saveSetting = <T,>(key: string, save: (value: T) => Promise<void>, apply: (value: T) => void, previous: T, value: T) => {
     if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    void save(value).then(() => apply(value))
-      .catch(() => toast.error("Failed to save.", actionErrorOptions)).finally(() => {
-        busyRef.current = false;
-        setBusy(false);
-      });
+    const sequence = (saveSequence.current.get(key) ?? 0) + 1;
+    saveSequence.current.set(key, sequence);
+    apply(value);
+    const saving = (saveQueue.current.get(key) ?? Promise.resolve()).then(() => save(value));
+    saveQueue.current.set(key, saving.catch(() => {}));
+    void saving.catch(() => {
+      if (saveSequence.current.get(key) !== sequence) return;
+      apply(previous);
+      toast.error("Failed to save.", actionErrorOptions);
+    });
   };
 
   const pickImport = async () => {
@@ -133,7 +141,7 @@ export default function SettingsScreen() {
                 accessibilityState={{ disabled: busy }}
                 trackColor={{ false: colors.muted, true: colors.primary }}
                 thumbColor={keepAwake ? colors.primaryForeground : colors.outline}
-                onValueChange={saveSwitch(setKeepAwakeEnabled, setKeepAwake)} />
+                onValueChange={value => saveSetting("keepAwake", setKeepAwakeEnabled, setKeepAwake, keepAwake, value)} />
             </View>
             <View className="gap-2 border-t border-border pb-4 pt-3">
               <View>
@@ -142,7 +150,7 @@ export default function SettingsScreen() {
               </View>
               <View className="flex-row gap-1 rounded-[24px] border border-border bg-background p-1" accessibilityRole="radiogroup" accessibilityLabel="Vibration">
                 {VIBRATION_OPTIONS.map(({ value, label }) => (
-                  <Pressable key={value} disabled={busy} onPress={() => { if (value !== vibration) saveSwitch(setCounterVibration, setVibration)(value); }}
+                  <Pressable key={value} disabled={busy} onPress={() => { if (value !== vibration) saveSetting("vibration", setCounterVibration, setVibration, vibration, value); }}
                     className={`min-h-[48px] min-w-0 flex-1 items-center justify-center rounded-[20px] px-2 py-1 active:opacity-70 ${vibration === value ? "bg-secondary-container" : ""}`}
                     accessible accessibilityRole="radio" accessibilityState={{ checked: vibration === value, disabled: busy }}
                     accessibilityLabel={`Vibration: ${label}`} accessibilityHint={VIBRATION_HINTS[value]}>
