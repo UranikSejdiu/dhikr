@@ -64,6 +64,10 @@ const mocks = {
   } },
   'expo-file-system': { File: FakeFile, Paths: { document: 'document', cache: { uri: 'cache', list: () => [...files.keys()].filter(key => key.startsWith('cache/')).map(key => new FakeFile(key)) } } },
   'react-native': { Platform: { OS: 'android' } },
+  'expo-sqlite/kv-store': { __esModule: true, default: {
+    getItemSync: key => stored.get(key) ?? null,
+    setItemSync: (key, value) => { stored.set(key, value); },
+  } },
   'expo-intent-launcher': {
     ResultCode: { Success: -1, Canceled: 0 },
     startActivityAsync: async (action, options) => {

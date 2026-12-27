@@ -24,6 +24,12 @@ npx expo config --type public
 pnpm run bundle:check
 ```
 
+## Backups
+
+Settings shows when the last backup was saved. Weekly auto-export is optional: pick a
+folder, and a copy is saved there when you open the app a week or more after the last
+one. The last two copies are kept.
+
 ## Logo and palette
 
 Dhikr uses an emerald prayer-bead mark with pearl, mint, and gold details.

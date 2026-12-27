@@ -5,6 +5,7 @@ import { type Dhikr } from "../types/dhikr";
 import { clearSelectedDhikrIdIfMissing } from "./dhikrSelection";
 import { flushDhikrWrites } from "./dhikr";
 import { saveBackupFile } from "./saveBackupFile";
+import { recordExport, runAutoExport, turnOnAutoExport } from "./backupStatus";
 
 const FORMAT = "dhikr.backup";
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -86,8 +87,12 @@ export async function readBackupFile(uri: string): Promise<string> {
 }
 
 export async function exportBackupToFile(): Promise<string | null> {
-  return saveBackupFile("dhikr-backup", backupJson, exportBackup);
+  const uri = await saveBackupFile("dhikr-backup", backupJson, exportBackup);
+  if (uri) recordExport();
+  return uri;
 }
+export const turnOnWeeklyExport = () => turnOnAutoExport("dhikr-backup", backupJson);
+export const autoExportIfDue = () => runAutoExport("dhikr-backup", backupJson);
 
 export async function exportBackup(): Promise<void> {
   if (!(await Sharing.isAvailableAsync())) throw new Error("File sharing is unavailable.");

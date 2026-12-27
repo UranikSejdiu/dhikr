@@ -16,7 +16,8 @@ import {
   DEFAULT_COUNTER_SETTINGS, VIBRATION_INTERVAL, getCounterSettings, setCounterVibration, setKeepAwakeEnabled,
   type CounterVibration,
 } from "../../src/lib/counterSettings";
-import { exportBackupToFile, readBackupFile, parseBackup, importBackup } from "../../src/lib/backup";
+import { exportBackupToFile, readBackupFile, parseBackup, importBackup, turnOnWeeklyExport } from "../../src/lib/backup";
+import { BackupStatus } from "../../src/components/BackupStatus";
 
 const VIBRATION_OPTIONS: { value: CounterVibration; label: string }[] = [
   { value: "off", label: "Off" },
@@ -171,6 +172,7 @@ export default function SettingsScreen() {
               <Button className="min-w-[104px] flex-1" label="Import" variant="secondary" disabled={busy}
                 onPress={() => { void pickImport(); }} />
             </View>
+            <BackupStatus disabled={busy} onTurnOn={turnOnWeeklyExport} />
             {actionError && !pendingImport && <Text accessibilityRole="alert" className="text-sm text-destructive">{actionError}</Text>}
           </View>
           <Pressable disabled={busy} accessibilityState={{ disabled: busy }}
